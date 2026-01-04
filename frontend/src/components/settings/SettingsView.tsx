@@ -12,7 +12,7 @@ import DiagnosticsSection from './sections/DiagnosticsSection'
 import HistorySection from './sections/HistorySection'
 import ExportSection from './sections/ExportSection'
 import LabelSettingsSection from './sections/LabelSettingsSection'
-import SystemResetSection from './sections/SystemResetSection'
+import SystemResetSection from './sections/system-reset/SystemResetSection'
 
 type SettingsSection = 
   | 'general'
