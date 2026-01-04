@@ -8,6 +8,7 @@ import './App.css'
 import apiClient from './services/api'
 import { settingsApi } from './services/settingsApi'
 import { colors } from './lib/colors'
+import { initDragToScroll } from './utils/initDragToScroll'
 
 // Retry wrapper for lazy imports to handle module loading failures
 const retryLazyImport = (importFn: () => Promise<any>, retries = 3, delay = 1000): Promise<any> => {
@@ -433,6 +434,12 @@ function LoginRoute() {
 }
 
 function App() {
+  // Initialize global drag-to-scroll functionality
+  useEffect(() => {
+    const cleanup = initDragToScroll()
+    return cleanup
+  }, [])
+
   return (
     <ErrorBoundary>
       <AuthProvider>

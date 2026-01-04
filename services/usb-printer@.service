@@ -16,8 +16,9 @@ After=dev-usb-%i.device
 Type=oneshot
 RemainAfterExit=yes
 User=root
-# Wait a moment for device to be fully initialized
-ExecStartPre=/bin/sleep 0.5
+# CRITICAL FIX: Increase device initialization wait
+# USB printers need 1-2 seconds for proper enumeration
+ExecStartPre=/bin/sleep 2.0
 # Load usblp module if not loaded
 ExecStartPre=/sbin/modprobe usblp 2>/dev/null || true
 # Ensure /dev/usb directory exists

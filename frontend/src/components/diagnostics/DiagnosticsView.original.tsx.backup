@@ -1,0 +1,1116 @@
+import { useState, useEffect, useRef } from 'react'
+import { Activity, AlertTriangle, Gauge, Zap } from 'lucide-react'
+import { colors } from '../../lib/colors'
+import { useScrollable } from '../../hooks/useScrollable'
+import { hardwareApi } from '../../services/hardwareApi'
+import { settingsApi } from '../../services/settingsApi'
+import { CHAMBER_COUNT } from '../../constants/chamberCount'
+import { useAuth } from '../../hooks/useAuth'
+
+interface ValveStates {
+  inlet: boolean[]
+  outlet: boolean[]
+  empty: boolean[]
+}
+
+export default function DiagnosticsView() {
+  const { user } = useAuth()
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [, setDiagnostics] = useState<any>(null)
+  const [systemSettings, setSystemSettings] = useState<any>(null)
+  
+  // GPIO Pin definitions
+  const [gpioPins, setGpioPins] = useState({
+    START_BTN: 22,
+    STOP_BTN: 10,
+    STATUS_LED_GREEN: 17,
+    STATUS_LED_RED: 27,
+    STATUS_LED_YELLOW: -1,
+  })
+
+  // Valve Control State
+  const [valveStates, setValveStates] = useState<ValveStates>({
+    inlet: Array(CHAMBER_COUNT).fill(false),
+    outlet: Array(CHAMBER_COUNT).fill(false),
+    empty: Array(CHAMBER_COUNT).fill(false),
+  })
+  const [valveLoading, setValveLoading] = useState<Record<string, boolean>>({})
+  const [testingValve, setTestingValve] = useState<string | null>(null)
+
+  // LED State
+  const [ledStates, setLedStates] = useState({
+    start: false,
+    stop: false,
+    status: false,
+  })
+  const [ledLoading, setLedLoading] = useState<Record<string, boolean>>({})
+
+  // Pressure State
+  const [pressures, setPressures] = useState<number[]>(Array(CHAMBER_COUNT).fill(0))
+  const [pressureStatus, setPressureStatus] = useState<string>('Idle')
+  const [pressureMonitoring, setPressureMonitoring] = useState(false)
+  const [pressureLoading, setPressureLoading] = useState(false)
+  const [pressureErrors, setPressureErrors] = useState<Record<number, string>>({})
+
+  // Button State
+  const [buttonStates, setButtonStates] = useState({
+    start: 'Released',
+    stop: 'Released',
+  })
+  const [buttonMonitoring, setButtonMonitoring] = useState(false)
+
+  // Refs for intervals
+  const pressureIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  const buttonMonitoringIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  const pressuresRef = useRef<number[]>(Array(CHAMBER_COUNT).fill(0))
+
+  // Check if in development mode
+  const isDevMode = (typeof import.meta !== 'undefined' && (import.meta.env?.DEV || import.meta.env?.MODE === 'development')) ||
+                    (typeof process !== 'undefined' && process.env?.NODE_ENV === 'development')
+  const isAdminBypassed = (user?.username === 'admin' && (user?.is_bypassed === true || user?.is_bypassed === 1))
+  const isDevelopment = isDevMode || isAdminBypassed
+
+  // Setup scrollable container
+  const diagnosticsScrollRef = useScrollable({
+    direction: 'vertical',
+    gestures: {
+      swipeThreshold: 50,
+      swipeTimeout: 300,
+      enableVerticalSwipe: true,
+      enableHorizontalSwipe: false,
+    }
+  })
+
+  useEffect(() => {
+    // Load GPIO config
+    hardwareApi.getGPIOConfig().then((config) => {
+      setGpioPins({
+        START_BTN: config.startButton,
+        STOP_BTN: config.stopButton,
+        STATUS_LED_GREEN: config.statusLedGreen,
+        STATUS_LED_RED: config.statusLedRed,
+        STATUS_LED_YELLOW: config.statusLedYellow ?? -1,
+      })
+    }).catch((err) => {
+      console.error('Failed to load GPIO config:', err)
+    })
+    
+    // Load system settings
+    settingsApi.getSystemSettings().then((settings) => {
+      setSystemSettings(settings)
+      setValveStates({
+        inlet: Array(CHAMBER_COUNT).fill(false),
+        outlet: Array(CHAMBER_COUNT).fill(false),
+        empty: Array(CHAMBER_COUNT).fill(false),
+      })
+      const initialPressures = Array(CHAMBER_COUNT).fill(0)
+      setPressures(initialPressures)
+      pressuresRef.current = initialPressures
+      setPressureErrors({})
+    }).catch(console.error)
+    
+    loadDiagnostics()
+    loadValveStatus()
+    loadLEDStates()
+    
+    return () => {
+      if (pressureIntervalRef.current) clearInterval(pressureIntervalRef.current)
+      if (buttonMonitoringIntervalRef.current) clearInterval(buttonMonitoringIntervalRef.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    pressuresRef.current = pressures
+  }, [pressures])
+
+  const loadDiagnostics = async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      const data = await hardwareApi.getDiagnosticHardwareStatus()
+      setDiagnostics(data)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load diagnostics')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const loadValveStatus = async () => {
+    try {
+      const response = await hardwareApi.getDiagnosticValveStatus()
+      if (response?.valves && 
+          Array.isArray(response.valves.inlet) && 
+          Array.isArray(response.valves.outlet) && 
+          Array.isArray(response.valves.empty)) {
+        setValveStates(response.valves)
+      } else {
+        setValveStates({
+          inlet: Array(CHAMBER_COUNT).fill(false),
+          outlet: Array(CHAMBER_COUNT).fill(false),
+          empty: Array(CHAMBER_COUNT).fill(false),
+        })
+      }
+    } catch (err: any) {
+      const errorMsg = err?.message || ''
+      if (!errorMsg.includes('503') && !errorMsg.includes('Service Unavailable') && !errorMsg.includes('not available')) {
+        console.error('Failed to load valve status:', err)
+      }
+    }
+  }
+
+  const testValve = async (chamber: number, valveType: 'inlet' | 'outlet') => {
+    const key = `${chamber}-${valveType}`
+    setTestingValve(key)
+    try {
+      setValveLoading((prev) => ({ ...prev, [key]: true }))
+      setError(null)
+
+      await hardwareApi.controlDiagnosticValve(chamber, valveType, true)
+      setValveStates((prev) => ({
+        ...prev,
+        [valveType]: (prev[valveType] && Array.isArray(prev[valveType]))
+          ? prev[valveType].map((v, i) => (i === chamber ? true : v))
+          : Array(CHAMBER_COUNT).fill(false).map((v, i) => (i === chamber ? true : v)),
+      }))
+
+      await new Promise((resolve) => setTimeout(resolve, 300))
+
+      await hardwareApi.controlDiagnosticValve(chamber, valveType, false)
+      setValveStates((prev) => ({
+        ...prev,
+        [valveType]: (prev[valveType] && Array.isArray(prev[valveType]))
+          ? prev[valveType].map((v, i) => (i === chamber ? false : v))
+          : Array(CHAMBER_COUNT).fill(false),
+      }))
+
+      await loadValveStatus()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to test valve')
+    } finally {
+      setValveLoading((prev) => ({ ...prev, [key]: false }))
+      setTestingValve(null)
+    }
+  }
+
+  const loadLEDStates = async () => {
+    try {
+      const [greenResult, redResult] = await Promise.all([
+        hardwareApi.readDiagnosticGPIOPin(gpioPins.STATUS_LED_GREEN).catch(() => ({ value: false })),
+        hardwareApi.readDiagnosticGPIOPin(gpioPins.STATUS_LED_RED).catch(() => ({ value: false })),
+      ])
+      
+      setLedStates({
+        start: Boolean(greenResult?.value),
+        stop: Boolean(redResult?.value),
+        status: false,
+      })
+    } catch (err) {
+      console.warn('Failed to load LED states:', err)
+    }
+  }
+
+  const toggleLED = async (ledType: 'start' | 'stop' | 'status') => {
+    try {
+      setLedLoading((prev) => ({ ...prev, [ledType]: true }))
+      setError(null)
+
+      let pin: number
+      if (ledType === 'start') {
+        pin = gpioPins.STATUS_LED_GREEN
+      } else if (ledType === 'stop') {
+        pin = gpioPins.STATUS_LED_RED
+      } else {
+        pin = gpioPins.STATUS_LED_YELLOW
+      }
+
+      const result = await hardwareApi.setDiagnosticGPIOPin(pin, !ledStates[ledType])
+      const isSuccess = result?.status === 'success'
+      
+      if (isSuccess) {
+        setLedStates((prev) => ({ ...prev, [ledType]: !prev[ledType] }))
+      } else {
+        await loadLEDStates()
+        throw new Error(result?.message || 'Failed to control LED')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to control LED')
+      await loadLEDStates()
+    } finally {
+      setLedLoading((prev) => ({ ...prev, [ledType]: false }))
+    }
+  }
+
+  const getADCChannelForChamber = (chamberIndex: number): number => {
+    const channelMap = [0, 1, 2]
+    if (chamberIndex >= 0 && chamberIndex < channelMap.length) {
+      return channelMap[chamberIndex]
+    }
+    return 0
+  }
+
+  const loadPressures = async () => {
+    if (pressureLoading) return
+    
+    try {
+      setPressureLoading(true)
+      
+      if (!pressureMonitoring) {
+        setPressureStatus('Reading...')
+      }
+      
+      const results: Array<{ chamber: number; pressure: number; success: boolean; error?: string }> = []
+      
+      for (let i = 0; i < CHAMBER_COUNT; i++) {
+        try {
+          const adcChannel = getADCChannelForChamber(i)
+          
+          if (i > 0) {
+            await new Promise(resolve => setTimeout(resolve, 10))
+          }
+          
+          const reading = await hardwareApi.getDiagnosticChamberPressure(adcChannel) as any
+          
+          if (reading?.error) {
+            throw new Error(reading.error)
+          }
+          
+          if (reading?.available === false) {
+            results.push({ chamber: i, pressure: 0, success: false, error: 'Hardware Unavailable' })
+            continue
+          }
+          
+          let pressure: number | undefined
+          if (typeof reading.pressure === 'number') {
+            pressure = reading.pressure
+          } else if (typeof reading.value === 'number') {
+            pressure = reading.value
+          } else if (typeof reading.reading === 'number') {
+            pressure = reading.reading
+          }
+          
+          if (pressure === undefined || pressure === null || typeof pressure !== 'number' || !isFinite(pressure)) {
+            throw new Error('Invalid pressure value')
+          }
+          
+          setPressureErrors((prev) => {
+            const updated = { ...prev }
+            delete updated[i]
+            return updated
+          })
+          
+          results.push({ chamber: i, pressure, success: true })
+        } catch (err: any) {
+          const errorMsg = err?.message || ''
+          if (errorMsg.includes('503') || errorMsg.includes('Service Unavailable') || errorMsg.includes('not available')) {
+            results.push({ chamber: i, pressure: 0, success: false, error: 'Hardware Unavailable' })
+            continue
+          }
+          
+          setPressureErrors((prev) => ({
+            ...prev,
+            [i]: `Chamber ${i + 1} (ADC A${getADCChannelForChamber(i)}): ${errorMsg}`,
+          }))
+          
+          results.push({ chamber: i, pressure: 0, success: false, error: errorMsg })
+        }
+      }
+      
+      const newPressures = results.map((r) => r.pressure)
+      setPressures(newPressures)
+      pressuresRef.current = newPressures
+      
+      const successCount = results.filter((r) => r.success).length
+      if (successCount === CHAMBER_COUNT) {
+        setPressureStatus('Connected')
+      } else if (successCount > 0) {
+        setPressureStatus(`Partial (${successCount}/${CHAMBER_COUNT})`)
+      } else {
+        const allUnavailable = results.every((r) => r.error === 'Hardware Unavailable')
+        setPressureStatus(allUnavailable ? 'Hardware Unavailable' : 'Error')
+      }
+    } catch (err: any) {
+      const errorMsg = err?.message || ''
+      if (errorMsg.includes('503') || errorMsg.includes('Service Unavailable') || errorMsg.includes('not available')) {
+        setPressureStatus('Hardware Unavailable')
+      } else {
+        setPressureStatus('Error')
+      }
+    } finally {
+      setPressureLoading(false)
+    }
+  }
+
+  const startPressureMonitoring = () => {
+    if (pressureIntervalRef.current || pressureMonitoring) return
+    setPressureMonitoring(true)
+    setPressureErrors({})
+    loadPressures()
+    pressureIntervalRef.current = setInterval(() => {
+      loadPressures()
+    }, 500)
+  }
+
+  const stopPressureMonitoring = () => {
+    if (pressureIntervalRef.current) {
+      clearInterval(pressureIntervalRef.current)
+      pressureIntervalRef.current = null
+    }
+    setPressureMonitoring(false)
+    setPressureStatus('Idle')
+  }
+
+  const startButtonMonitoring = async () => {
+    try {
+      setButtonMonitoring(true)
+      setError(null)
+
+      const startResponse = await hardwareApi.readGPIOPin(gpioPins.START_BTN)
+      const stopResponse = await hardwareApi.readGPIOPin(gpioPins.STOP_BTN)
+
+      setButtonStates({
+        start: startResponse.value ? 'Pressed' : 'Released',
+        stop: stopResponse.value ? 'Pressed' : 'Released',
+      })
+
+      if (buttonMonitoringIntervalRef.current) {
+        clearInterval(buttonMonitoringIntervalRef.current)
+      }
+
+      buttonMonitoringIntervalRef.current = setInterval(async () => {
+        try {
+          const startRes = await hardwareApi.readDiagnosticGPIOPin(gpioPins.START_BTN)
+          const stopRes = await hardwareApi.readDiagnosticGPIOPin(gpioPins.STOP_BTN)
+
+          setButtonStates({
+            start: startRes.value ? 'Pressed' : 'Released',
+            stop: stopRes.value ? 'Pressed' : 'Released',
+          })
+        } catch (err) {
+          console.error('Error monitoring buttons:', err)
+        }
+      }, 200)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to start button monitoring')
+      setButtonMonitoring(false)
+    }
+  }
+
+  const stopButtonMonitoring = () => {
+    if (buttonMonitoringIntervalRef.current) {
+      clearInterval(buttonMonitoringIntervalRef.current)
+      buttonMonitoringIntervalRef.current = null
+    }
+    setButtonMonitoring(false)
+  }
+
+  const sensorData = Array.from({ length: CHAMBER_COUNT }, (_, i) => ({
+    chamber: i + 1,
+    pressure: pressures[i] ?? 0,
+    status: pressureErrors[i] ? 'error' : 'normal' as 'normal' | 'error',
+  }))
+
+  return (
+    <div style={{ 
+      minHeight: 'calc(100vh - 160px)', 
+      background: '#f5f7fa',
+      fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, sans-serif',
+      color: '#1e293b',
+      padding: '2rem',
+      position: 'relative',
+      overflow: 'hidden'
+    }}>
+      <style>{`
+        @keyframes slideBackground {
+          from { transform: translate(0, 0); }
+          to { transform: translate(48px, 48px); }
+        }
+        @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.5; }
+        }
+        @keyframes slideIn {
+          from { 
+            opacity: 0; 
+            transform: translateY(20px); 
+          }
+          to { 
+            opacity: 1; 
+            transform: translateY(0); 
+          }
+        }
+        @keyframes spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        .card-hover {
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .card-hover:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        }
+        .button-primary {
+          transition: all 0.2s ease;
+          position: relative;
+          overflow: hidden;
+        }
+        .button-primary:hover:not(:disabled) {
+          transform: translateY(-1px);
+          box-shadow: 0 8px 20px rgba(14, 165, 233, 0.4);
+        }
+        .button-primary:active:not(:disabled) {
+          transform: translateY(0);
+        }
+        .button-primary:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+        .status-indicator {
+          animation: pulse 2s ease-in-out infinite;
+        }
+        .slide-in {
+          animation: slideIn 0.5s ease-out forwards;
+        }
+      `}</style>
+
+      <div 
+        ref={diagnosticsScrollRef}
+        style={{ 
+          maxWidth: '1400px', 
+          margin: '0 auto', 
+          position: 'relative',
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          paddingRight: '10px',
+          touchAction: 'pan-y',
+          WebkitOverflowScrolling: 'touch' as any
+        }}
+      >
+        {/* Header */}
+        <header style={{
+          marginBottom: '3rem',
+          animation: 'slideIn 0.6s ease-out'
+        }}>
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '1rem',
+            marginBottom: '0.5rem'
+          }}>
+            <Activity size={40} style={{ 
+              color: colors.primary,
+              filter: 'drop-shadow(0 2px 4px rgba(0, 178, 227, 0.3))'
+            }} />
+            <div>
+              <h1 style={{
+                fontSize: '2.5rem',
+                fontWeight: '700',
+                margin: 0,
+                color: '#0f172a',
+                letterSpacing: '-0.02em'
+              }}>
+                System Diagnostics
+              </h1>
+              <p style={{
+                fontSize: '1rem',
+                color: '#64748b',
+                margin: '0.5rem 0 0 0',
+                fontWeight: '400'
+              }}>
+                Test and monitor hardware components in real-time
+              </p>
+            </div>
+          </div>
+        </header>
+
+        {/* Error Banner */}
+        {error && (
+          <div style={{
+            backgroundColor: '#fee2e2',
+            color: colors.error,
+            padding: '1rem 1.25rem',
+            borderRadius: '10px',
+            marginBottom: '2rem',
+            border: `2px solid ${colors.error}`,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.75rem',
+            boxShadow: '0 2px 8px rgba(244, 67, 54, 0.15)',
+            animation: 'slideIn 0.3s ease-out'
+          }}>
+            <AlertTriangle size={20} />
+            <span style={{ flex: 1, fontWeight: '500' }}>{error}</span>
+            <button
+              onClick={() => setError(null)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: colors.error,
+                cursor: 'pointer',
+                fontSize: '18px',
+                padding: '4px 8px',
+                borderRadius: '4px',
+                transition: 'background-color 0.2s',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = 'rgba(244, 67, 54, 0.1)'
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'transparent'
+              }}
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        {/* Valve Control Section */}
+        <section style={{
+          marginBottom: '2.5rem',
+          animation: 'slideIn 0.6s ease-out 0.1s backwards'
+        }}>
+          <div className="card-hover" style={{
+            background: 'white',
+            borderRadius: '12px',
+            padding: '2rem',
+            border: '1px solid #e2e8f0',
+            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
+          }}>
+            <h2 style={{
+              fontSize: '1.25rem',
+              fontWeight: '600',
+              margin: '0 0 1.5rem 0',
+              color: '#0f172a',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem'
+            }}>
+              <Gauge size={20} style={{ color: colors.primary }} />
+              Valve Control
+            </h2>
+
+            <div style={{ display: 'grid', gap: '1.5rem' }}>
+              {Array.from({ length: CHAMBER_COUNT }, (_, i) => i + 1).map((chamber) => (
+                <div
+                  key={chamber}
+                  style={{
+                    background: '#f8fafc',
+                    borderRadius: '10px',
+                    padding: '1.5rem',
+                    border: '1px solid #e2e8f0'
+                  }}
+                >
+                  <h3 style={{
+                    fontSize: '0.875rem',
+                    fontWeight: '600',
+                    marginBottom: '1rem',
+                    color: '#64748b',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em'
+                  }}>
+                    Chamber {chamber}
+                  </h3>
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '1rem'
+                  }}>
+                    {/* Inlet Valve */}
+                    <div style={{
+                      background: 'white',
+                      borderRadius: '8px',
+                      padding: '1.25rem',
+                      border: '1px solid #e2e8f0',
+                      transition: 'all 0.3s ease'
+                    }}>
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        marginBottom: '1rem'
+                      }}>
+                        <div style={{
+                          width: '8px',
+                          height: '8px',
+                          borderRadius: '50%',
+                          background: valveStates.inlet[chamber - 1] ? colors.success : '#94a3b8',
+                          boxShadow: valveStates.inlet[chamber - 1] ? `0 0 0 3px rgba(76, 175, 80, 0.1)` : 'none',
+                          transition: 'all 0.3s ease'
+                        }} />
+                        <span style={{
+                          fontSize: '0.875rem',
+                          fontWeight: '600',
+                          color: '#475569'
+                        }}>
+                          Inlet Valve
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => testValve(chamber - 1, 'inlet')}
+                        disabled={testingValve === `${chamber - 1}-inlet` || valveLoading[`${chamber - 1}-inlet`]}
+                        className="button-primary"
+                        style={{
+                          width: '100%',
+                          padding: '0.75rem',
+                          background: testingValve === `${chamber - 1}-inlet`
+                            ? '#7c3aed'
+                            : colors.primary,
+                          border: 'none',
+                          borderRadius: '6px',
+                          color: 'white',
+                          fontWeight: '600',
+                          cursor: 'pointer',
+                          fontSize: '0.875rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '0.5rem',
+                        }}
+                      >
+                        {testingValve === `${chamber - 1}-inlet` ? (
+                          <>
+                            <div style={{
+                              width: '14px',
+                              height: '14px',
+                              border: '2px solid white',
+                              borderTopColor: 'transparent',
+                              borderRadius: '50%',
+                              animation: 'spin 0.6s linear infinite'
+                            }} />
+                            Testing...
+                          </>
+                        ) : (
+                          <>
+                            <Zap size={14} />
+                            Test (300ms)
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Outlet Valve */}
+                    <div style={{
+                      background: 'white',
+                      borderRadius: '8px',
+                      padding: '1.25rem',
+                      border: '1px solid #e2e8f0',
+                      transition: 'all 0.3s ease'
+                    }}>
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        marginBottom: '1rem'
+                      }}>
+                        <div style={{
+                          width: '8px',
+                          height: '8px',
+                          borderRadius: '50%',
+                          background: valveStates.outlet[chamber - 1] ? colors.success : '#94a3b8',
+                          boxShadow: valveStates.outlet[chamber - 1] ? `0 0 0 3px rgba(76, 175, 80, 0.1)` : 'none',
+                          transition: 'all 0.3s ease'
+                        }} />
+                        <span style={{
+                          fontSize: '0.875rem',
+                          fontWeight: '600',
+                          color: '#475569'
+                        }}>
+                          Outlet Valve
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => testValve(chamber - 1, 'outlet')}
+                        disabled={testingValve === `${chamber - 1}-outlet` || valveLoading[`${chamber - 1}-outlet`]}
+                        className="button-primary"
+                        style={{
+                          width: '100%',
+                          padding: '0.75rem',
+                          background: testingValve === `${chamber - 1}-outlet`
+                            ? '#7c3aed'
+                            : colors.primary,
+                          border: 'none',
+                          borderRadius: '6px',
+                          color: 'white',
+                          fontWeight: '600',
+                          cursor: 'pointer',
+                          fontSize: '0.875rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '0.5rem',
+                        }}
+      >
+                        {testingValve === `${chamber - 1}-outlet` ? (
+                          <>
+                            <div style={{
+                              width: '14px',
+                              height: '14px',
+                              border: '2px solid white',
+                              borderTopColor: 'transparent',
+                              borderRadius: '50%',
+                              animation: 'spin 0.6s linear infinite'
+                            }} />
+                            Testing...
+                          </>
+                        ) : (
+                          <>
+                            <Zap size={14} />
+                            Test (300ms)
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Grid for LED, Pressure, and Button sections */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))',
+          gap: '1.5rem'
+        }}>
+          {/* LED Control */}
+          <section style={{
+            animation: 'slideIn 0.6s ease-out 0.2s backwards'
+          }}>
+            <div className="card-hover" style={{
+              background: 'white',
+              borderRadius: '12px',
+              padding: '2rem',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
+              height: '100%'
+            }}>
+              <h2 style={{
+                fontSize: '1.25rem',
+                fontWeight: '600',
+                marginBottom: '1.5rem',
+                color: '#0f172a',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem'
+              }}>
+                <Zap size={20} style={{ color: '#f59e0b' }} />
+                LED Control
+              </h2>
+              <div style={{ display: 'grid', gap: '1.5rem' }}>
+                {[
+                  { id: 'start', pin: gpioPins.STATUS_LED_GREEN, label: 'Start LED', color: colors.success },
+                  { id: 'stop', pin: gpioPins.STATUS_LED_RED, label: 'Stop LED', color: colors.error }
+                ].map((led) => (
+                  <div
+                    key={led.id}
+                    style={{
+                      background: '#f8fafc',
+                      borderRadius: '10px',
+                      padding: '1.5rem',
+                      border: '1px solid #e2e8f0',
+                      transition: 'all 0.3s ease'
+                    }}
+                  >
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      marginBottom: '1.5rem'
+                    }}>
+                      <h3 style={{
+                        fontSize: '1rem',
+                        fontWeight: '600',
+                        margin: 0,
+                        color: '#1e293b'
+                      }}>
+                        {led.label}
+                      </h3>
+                      <div style={{
+                        padding: '0.5rem 1rem',
+                        borderRadius: '6px',
+                        background: ledStates[led.id as keyof typeof ledStates] 
+                          ? '#dcfce7' 
+                          : 'white',
+                        border: `1px solid ${ledStates[led.id as keyof typeof ledStates] ? '#86efac' : '#e2e8f0'}`,
+                        fontSize: '0.75rem',
+                        fontWeight: '600',
+                        color: ledStates[led.id as keyof typeof ledStates] ? '#16a34a' : '#64748b',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em'
+                      }}>
+                        {ledStates[led.id as keyof typeof ledStates] ? 'ON' : 'OFF'}
+                      </div>
+                    </div>
+                    
+                    {/* LED Indicator */}
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'center',
+                      marginBottom: '1.5rem'
+                    }}>
+                      <div style={{
+                        width: '80px',
+                        height: '80px',
+                        borderRadius: '50%',
+                        background: ledStates[led.id as keyof typeof ledStates]
+                          ? `radial-gradient(circle, ${led.color} 0%, ${led.color}dd 50%, ${led.color}aa 100%)`
+                          : 'radial-gradient(circle, #e2e8f0 0%, #cbd5e1 100%)',
+                        border: `3px solid ${ledStates[led.id as keyof typeof ledStates] ? led.color : '#94a3b8'}`,
+                        boxShadow: ledStates[led.id as keyof typeof ledStates]
+                          ? `0 0 20px ${led.color}80, 0 0 40px ${led.color}40, inset 0 0 20px ${led.color}cc`
+                          : '0 2px 4px rgba(0, 0, 0, 0.1), inset 0 2px 4px rgba(0, 0, 0, 0.1)',
+                        transition: 'all 0.3s ease',
+                        position: 'relative'
+                      }}>
+                        {ledStates[led.id as keyof typeof ledStates] && (
+                          <div className="status-indicator" style={{
+                            position: 'absolute',
+                            inset: '10px',
+                            borderRadius: '50%',
+                            background: 'radial-gradient(circle, rgba(255, 255, 255, 0.8) 0%, transparent 70%)',
+                          }} />
+                        )}
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => toggleLED(led.id as 'start' | 'stop')}
+                      disabled={ledLoading[led.id]}
+                      className="button-primary"
+                      style={{
+                        width: '100%',
+                        padding: '0.75rem',
+                        background: ledStates[led.id as keyof typeof ledStates]
+                          ? colors.error
+                          : colors.success,
+                        border: 'none',
+                        borderRadius: '6px',
+                        color: 'white',
+                        fontWeight: '600',
+                        cursor: 'pointer',
+                        fontSize: '0.875rem',
+                      }}
+                    >
+                      {ledLoading[led.id] ? (
+                        <div style={{
+                          width: '14px',
+                          height: '14px',
+                          border: '2px solid white',
+                          borderTopColor: 'transparent',
+                          borderRadius: '50%',
+                          animation: 'spin 0.6s linear infinite',
+                          margin: '0 auto'
+                        }} />
+                      ) : (
+                        `Turn ${ledStates[led.id as keyof typeof ledStates] ? 'Off' : 'On'}`
+                      )}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Pressure Sensor */}
+          <section style={{
+            animation: 'slideIn 0.6s ease-out 0.3s backwards'
+          }}>
+            <div className="card-hover" style={{
+              background: 'white',
+              borderRadius: '12px',
+              padding: '2rem',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
+              height: '100%'
+            }}>
+              <h2 style={{
+                fontSize: '1.25rem',
+                fontWeight: '600',
+                marginBottom: '1.5rem',
+                color: '#0f172a',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem'
+              }}>
+                <Gauge size={20} style={{ color: colors.success }} />
+                Pressure Sensor
+              </h2>
+
+              <div style={{ display: 'grid', gap: '1rem' }}>
+                {sensorData.map((sensor) => (
+                  <div
+                    key={sensor.chamber}
+                    style={{
+                      background: sensor.status === 'error' ? '#fee2e2' : '#f8fafc',
+                      borderRadius: '10px',
+                      padding: '1.5rem',
+                      border: sensor.status === 'error' ? `1px solid ${colors.error}` : '1px solid #e2e8f0',
+                      textAlign: 'center',
+                      transition: 'all 0.3s ease'
+                    }}
+                  >
+                    <div style={{
+                      fontSize: '0.75rem',
+                      color: '#64748b',
+                      marginBottom: '0.75rem',
+                      fontWeight: '600',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em'
+                    }}>
+                      Chamber {sensor.chamber}
+                    </div>
+                    {sensor.status === 'error' ? (
+                      <div style={{
+                        fontSize: '0.875rem',
+                        color: colors.error,
+                        fontWeight: '600'
+                      }}>
+                        Error
+                      </div>
+                    ) : (
+                      <>
+                        <div style={{
+                          fontSize: '2.5rem',
+                          fontWeight: '700',
+                          color: '#0f172a',
+                          lineHeight: '1',
+                          marginBottom: '0.25rem',
+                          fontFamily: '"JetBrains Mono", monospace'
+                        }}>
+                          {typeof sensor.pressure === 'number' && isFinite(sensor.pressure) 
+                            ? sensor.pressure.toFixed(1) 
+                            : '---'}
+                        </div>
+                        <div style={{
+                          fontSize: '0.875rem',
+                          color: '#64748b',
+                          fontWeight: '500'
+                        }}>
+                          mbar
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Button Monitoring */}
+          <section style={{
+            animation: 'slideIn 0.6s ease-out 0.4s backwards'
+          }}>
+            <div className="card-hover" style={{
+              background: 'white',
+              borderRadius: '12px',
+              padding: '2rem',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
+              height: '100%'
+            }}>
+              <h2 style={{
+                fontSize: '1.25rem',
+                fontWeight: '600',
+                marginBottom: '1.5rem',
+                color: '#0f172a',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem'
+              }}>
+                <Activity size={20} style={{ color: '#6366f1' }} />
+                Button Monitoring
+              </h2>
+
+              <div style={{ display: 'grid', gap: '1.5rem' }}>
+                {[
+                  { id: 'start', label: 'Start Button', color: colors.success },
+                  { id: 'stop', label: 'Stop Button', color: colors.error }
+                ].map((button) => (
+                  <div
+                    key={button.id}
+                    style={{
+                      background: '#f8fafc',
+                      borderRadius: '10px',
+                      padding: '1.5rem',
+                      border: '1px solid #e2e8f0',
+                      transition: 'all 0.3s ease'
+                    }}
+                  >
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      marginBottom: '1.5rem'
+                    }}>
+                      <h3 style={{
+                        fontSize: '1rem',
+                        fontWeight: '600',
+                        margin: 0,
+                        color: '#1e293b'
+                      }}>
+                        {button.label}
+                      </h3>
+                      <div style={{
+                        padding: '0.5rem 1rem',
+                        borderRadius: '6px',
+                        background: 'white',
+                        border: '1px solid #e2e8f0',
+                        fontSize: '0.75rem',
+                        fontWeight: '600',
+                        color: '#64748b',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em'
+                      }}>
+                        {buttonStates[button.id as keyof typeof buttonStates]}
+                      </div>
+                    </div>
+
+                    {/* Button Indicator */}
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'center',
+                      marginBottom: '1rem'
+                    }}>
+                      <div style={{
+                        width: '80px',
+                        height: '80px',
+                        borderRadius: '50%',
+                        background: buttonStates[button.id as keyof typeof buttonStates] === 'Pressed'
+                          ? `radial-gradient(circle, ${button.color} 0%, ${button.color}dd 100%)`
+                          : 'radial-gradient(circle, #e2e8f0 0%, #cbd5e1 100%)',
+                        border: `3px solid ${buttonStates[button.id as keyof typeof buttonStates] === 'Pressed' ? button.color : '#94a3b8'}`,
+                        boxShadow: buttonStates[button.id as keyof typeof buttonStates] === 'Pressed'
+                          ? `0 0 20px ${button.color}80`
+                          : '0 2px 4px rgba(0, 0, 0, 0.1), inset 0 2px 4px rgba(0, 0, 0, 0.1)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        position: 'relative',
+                        transition: 'all 0.3s ease'
+                      }}>
+                        <div style={{
+                          width: '60px',
+                          height: '60px',
+                          borderRadius: '50%',
+                          background: buttonStates[button.id as keyof typeof buttonStates] === 'Pressed'
+                            ? button.color
+                            : 'linear-gradient(145deg, #cbd5e1, #94a3b8)',
+                          boxShadow: 'inset 0 2px 4px rgba(0, 0, 0, 0.2)'
+                        }} />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  )
+}

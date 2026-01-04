@@ -1529,7 +1529,6 @@ export default function GeneralSettingsSection() {
               zIndex: 1000,
               padding: '20px',
             }}
-            onClick={() => !saving && setShowDateTimeDialog(false)}
           >
             <div
               style={{
@@ -2393,7 +2392,7 @@ export default function GeneralSettingsSection() {
             justifyContent: 'center',
             zIndex: 2000,
           }}
-          onClick={() => setShowResetDialog(false)}
+
         >
           <div
             style={{
@@ -2502,7 +2501,7 @@ export default function GeneralSettingsSection() {
             justifyContent: 'center',
             zIndex: 2000,
           }}
-          onClick={() => setShowResetSettingsDialog(false)}
+
         >
           <div
             style={{

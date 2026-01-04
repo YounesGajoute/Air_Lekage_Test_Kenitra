@@ -86,7 +86,7 @@ echo -e "${YELLOW}Copying system services and USB rules...${NC}"
 mkdir -p "$TEMP_DIR/services"
 cp services/usb-monitor.service "$TEMP_DIR/services/" 2>/dev/null || echo "⚠️  services/usb-monitor.service not found"
 cp services/usb-check.service "$TEMP_DIR/services/" 2>/dev/null || echo "⚠️  services/usb-check.service not found"
-cp services/99-usb-air-leakage-test.rules "$TEMP_DIR/services/" 2>/dev/null || echo "⚠️  services/99-usb-air-leakage-test.rules not found"
+# Note: 99-usb-air-leakage-test.rules removed (replaced by 99-usb-storage-systemd.rules)
 cp services/check-usb-status.sh "$TEMP_DIR/services/" 2>/dev/null || echo "⚠️  services/check-usb-status.sh not found"
 cp services/ensure-usb-detection.sh "$TEMP_DIR/services/" 2>/dev/null || echo "⚠️  services/ensure-usb-detection.sh not found"
 

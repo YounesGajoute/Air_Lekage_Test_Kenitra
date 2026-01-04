@@ -198,15 +198,17 @@ export class IPCBridge {
         if (shouldReinitialize) {
           console.log(`Printer device detected at ${foundDevicePath}, reinitializing...`);
           try {
-            // Add a small delay before reinitialization to allow device to fully initialize
-            // Some USB devices need a moment after being detected before they're ready
-            await new Promise(resolve => setTimeout(resolve, 500));
+            // CRITICAL FIX: Longer stabilization delay for USB devices
+            // USB printers need time for driver initialization and device enumeration
+            console.log(`IPCBridge: Waiting 2000ms for USB device stabilization...`);
+            await new Promise(resolve => setTimeout(resolve, 2000));
             
             // Pass the detected device path to ensure it's initialized correctly
             await this.hardware.reinitializePrinter(foundDevicePath);
             
-            // Wait a bit for initialization to complete
-            await new Promise(resolve => setTimeout(resolve, 300));
+            // CRITICAL FIX: Wait longer for initialization to complete
+            console.log(`IPCBridge: Waiting for printer initialization to complete...`);
+            await new Promise(resolve => setTimeout(resolve, 1000));
             // Update status after reinitialization
             try {
               const newStatus = await this.hardware.getPrinterStatus();

@@ -9,6 +9,7 @@ import { Plus, Trash2, Copy, Undo2, Redo2, Upload, Code, Eye, Printer, Grid, Mov
 import { USBFileBrowser } from '../../reference/USBFileBrowser'
 import { usbService, type USBDevice } from '../../../services/usbService'
 import { ipcClient } from '../../../services/ipcClient'
+import { useScrollable } from '../../../hooks/useScrollable'
 import type { LabelElement, LabelModeSettings, LabelSettings } from '../../../types/settings.types'
 
 type LabelMode = 'manual' | 'reference' | 'sequential'
@@ -101,6 +102,17 @@ export default function LabelSettingsSection() {
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Setup scrollable container for elements list
+  const elementsListScrollRef = useScrollable({
+    direction: 'vertical',
+    gestures: {
+      swipeThreshold: 50,
+      swipeTimeout: 300,
+      enableVerticalSwipe: true,
+      enableHorizontalSwipe: false,
+    }
+  })
   const [success, setSuccess] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<LabelMode>('manual')
   const [viewMode, setViewMode] = useState<ViewMode>('visual')
@@ -1139,7 +1151,11 @@ export default function LabelSettingsSection() {
               <h3 style={{ fontSize: '18px', fontWeight: 'bold', color: colors.text, margin: '0 0 15px 0' }}>
                 Elements ({currentSettings.elements.length})
               </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '500px', overflowY: 'auto' }}>
+              <div 
+                ref={elementsListScrollRef}
+                className="scrollable-vertical"
+                style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '500px', overflowY: 'auto', overflowX: 'hidden', paddingRight: '10px', touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' as any }}
+              >
                 {currentSettings.elements.map((element) => (
                   <div
                     key={element.id}
@@ -1491,7 +1507,7 @@ export default function LabelSettingsSection() {
             justifyContent: 'center',
             zIndex: 2000,
           }}
-          onClick={() => setShowRemoveElementDialog(false)}
+
         >
           <div
             style={{

@@ -8,6 +8,7 @@ import { useAuth } from '../../../hooks/useAuth'
 import { User as UserIcon, Users, Lock, Shield, Search, Filter, ToggleLeft, ToggleRight, Edit2, Trash2, Plus, X, Save, RotateCcw, Home, Settings, Book, Wrench, UserCircle, Clock, Gauge, Activity, History, Download, Printer, Check, X as XIcon, AlertTriangle } from 'lucide-react'
 import DialogVirtualKeyboard from '../../auth/DialogVirtualKeyboard'
 import { Switch } from '../../ui/Switch'
+import { useScrollable } from '../../../hooks/useScrollable'
 
 type TabType = 'user-info' | 'accounts' | 'permissions'
 type SortField = 'username' | 'role' | 'status' | 'last_login' | 'created_at'
@@ -174,6 +175,37 @@ export default function UserManagementSection() {
   
   // For Edit Dialog virtual keyboard
   const [editActiveInputField, setEditActiveInputField] = useState<'id_number' | 'password' | null>(null)
+
+  // Setup scrollable containers for dialogs
+  const passwordDialogScrollRef = useScrollable({
+    direction: 'vertical',
+    gestures: {
+      swipeThreshold: 50,
+      swipeTimeout: 300,
+      enableVerticalSwipe: true,
+      enableHorizontalSwipe: false,
+    }
+  })
+
+  const createDialogScrollRef = useScrollable({
+    direction: 'vertical',
+    gestures: {
+      swipeThreshold: 50,
+      swipeTimeout: 300,
+      enableVerticalSwipe: true,
+      enableHorizontalSwipe: false,
+    }
+  })
+
+  const editDialogScrollRef = useScrollable({
+    direction: 'vertical',
+    gestures: {
+      swipeThreshold: 50,
+      swipeTimeout: 300,
+      enableVerticalSwipe: true,
+      enableHorizontalSwipe: false,
+    }
+  })
 
   // Tab Access Control
   const [roleTabAccess, setRoleTabAccess] = useState<Record<string, { level: number; tabs: string[]; available_tabs: string[] }>>({})
@@ -2201,14 +2233,20 @@ export default function UserManagementSection() {
               Update your account password
             </DialogDescription>
           </DialogHeader>
-          <div style={{ 
+          <div 
+            ref={passwordDialogScrollRef}
+            className="scrollable-vertical"
+            style={{ 
             display: 'flex', 
             flexDirection: 'column', 
             gap: '20px', 
             flex: activePasswordField ? '0 1 auto' : '1', 
             overflowY: 'auto', 
-            paddingRight: '8px',
+              overflowX: 'hidden',
+              paddingRight: '10px',
             minHeight: 0,
+              touchAction: 'pan-y',
+              WebkitOverflowScrolling: 'touch' as any,
           }}>
             {passwordError && (
               <div
@@ -2497,14 +2535,22 @@ export default function UserManagementSection() {
             </DialogDescription>
           </DialogHeader>
           
-          <div id="create-dialog" style={{ 
+          <div 
+            id="create-dialog"
+            ref={createDialogScrollRef}
+            className="scrollable-vertical"
+            style={{ 
             display: 'flex', 
             flexDirection: 'column', 
             gap: '20px', 
             overflowY: 'auto', 
+              overflowX: 'hidden',
             flex: activeInputField ? '0 1 auto' : '1', 
-            paddingRight: '8px',
+              paddingRight: '10px',
+              minHeight: 0,
             maxHeight: activeInputField ? 'calc(95vh - 550px)' : 'none',
+              touchAction: 'pan-y',
+              WebkitOverflowScrolling: 'touch' as any,
           }}>
             {/* Status Messages */}
             {error && (
@@ -2983,14 +3029,21 @@ export default function UserManagementSection() {
             </DialogDescription>
           </DialogHeader>
           
-          <div id="edit-dialog" style={{ 
+          <div 
+            id="edit-dialog"
+            ref={editDialogScrollRef}
+            className="scrollable-vertical"
+            style={{ 
             display: 'flex', 
             flexDirection: 'column', 
             gap: '20px', 
             overflowY: 'auto', 
+              overflowX: 'hidden',
             flex: editActiveInputField ? '0 1 auto' : '1', 
-            paddingRight: '8px',
+              paddingRight: '10px',
             minHeight: 0,
+              touchAction: 'pan-y',
+              WebkitOverflowScrolling: 'touch' as any,
           }}>
             {/* Status Messages */}
             {error && (
@@ -3205,7 +3258,7 @@ export default function UserManagementSection() {
                     ref={editDialogActiveSwitchRef}
                     id="edit-active-switch"
                     checked={formData.is_active}
-                    onChange={(checked) => {
+                    onChange={(checked: boolean) => {
                       if (selectedUser?.id === currentUser?.id && !checked) {
                         setError('Cannot deactivate your own account')
                         return
@@ -3214,7 +3267,7 @@ export default function UserManagementSection() {
                       setError(null)
                     }}
                     disabled={selectedUser?.id === currentUser?.id}
-                    onKeyDown={(e) => {
+                    onKeyDown={(e: React.KeyboardEvent<HTMLButtonElement>) => {
                       if (e.key === 'Tab' && !e.shiftKey) {
                         e.preventDefault()
                         editDialogPasswordInputRef.current?.focus()
@@ -3429,7 +3482,7 @@ export default function UserManagementSection() {
             justifyContent: 'center',
             zIndex: 2000,
           }}
-          onClick={() => setShowDeleteDialog(false)}
+
         >
           <div
             style={{

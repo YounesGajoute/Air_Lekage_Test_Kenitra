@@ -4,6 +4,7 @@
   "description": "Air Leakage Test System - Electron Application",
   "main": "dist/main/main.js",
   "scripts": {
+    "development": "bash scripts/start-dev.sh",
     "start:dev": "bash scripts/start-dev.sh",
     "start:kiosk": "bash scripts/start-kiosk-dev.sh",
     "start:kiosk:dev": "bash scripts/start-kiosk-dev.sh",

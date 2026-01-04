@@ -108,7 +108,6 @@ export function NumericKeypad({ value, onChange, onClose, title, min, max, step:
         justifyContent: 'center',
         zIndex: 2000,
       }}
-      onClick={onClose}
     >
       <div
         style={{

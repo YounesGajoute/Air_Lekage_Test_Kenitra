@@ -652,7 +652,7 @@ export default function ChamberSettingsSection() {
             justifyContent: 'center',
             zIndex: 2000,
           }}
-          onClick={() => setShowResetDialog(false)}
+
         >
           <div
             style={{

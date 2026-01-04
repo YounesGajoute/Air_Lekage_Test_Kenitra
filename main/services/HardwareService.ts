@@ -12,6 +12,7 @@ import { ETHERCAT_CONFIG } from '../constants/ethercatConfig';
 import { CHAMBER_COUNT } from '../constants/chamberCount';
 import { HARDWARE_MODE, IS_ETHERCAT_MODE } from '../constants/hardwareConfig';
 import { createHardwareManager, HardwareManager } from '../constants/hardwareManagerFactory';
+import { HARDWARE_ERROR_CODES, ERROR_CODE_DETAILS, type HardwareErrorCode } from '../constants/errorCodes';
 
 type AnyGPIOManager = HardwareManager;
 type AnyPressureSensor = PressureSensor;
@@ -65,7 +66,14 @@ export class HardwareService {
       .catch((error) => {
         this.initState = HardwareInitState.FAILED;
         this.isInitialized = false;
+        // Ensure error is stored for error reporting (if not already stored by initializeHardware)
+        if (!this.lastHardwareInitError) {
+          this.lastHardwareInitError = error instanceof Error ? error : new Error(String(error));
+        }
         console.error('[HardwareService] ❌ Background hardware initialization failed:', error);
+        console.error('   → Error message:', error instanceof Error ? error.message : String(error));
+        console.error('   → System will continue with limited hardware functionality');
+        console.error('   → Error Highlight Component will display the error for user action');
         this.notifyInitStateChange(HardwareInitState.FAILED);
       })
       .finally(() => {
@@ -223,14 +231,29 @@ export class HardwareService {
         }
       } catch (error: any) {
         initializationErrors.push(error);
-        console.error(`❌ Hardware manager initialization failed for ${HARDWARE_MODE} mode:`, error?.message || error);
+        
+        // Determine error code based on hardware mode
+        let errorCode: HardwareErrorCode;
+        let errorDetails: typeof ERROR_CODE_DETAILS[HardwareErrorCode];
+        
+        if (IS_ETHERCAT_MODE) {
+          errorCode = HARDWARE_ERROR_CODES.ETHERCAT_INIT_FAILED;
+        } else if (HARDWARE_MODE === 'uart') {
+          errorCode = HARDWARE_ERROR_CODES.UART_INIT_FAILED;
+        } else {
+          // GPIO mode
+          errorCode = HARDWARE_ERROR_CODES.GPIO_INIT_FAILED;
+        }
+        
+        errorDetails = ERROR_CODE_DETAILS[errorCode];
+        
         // Store error state for ALL hardware initialization failures - don't throw immediately
         // This allows the Error Highlight Component to be displayed and user can retry
         // Applies to EtherCAT, UART, and GPIO modes
         this.lastHardwareInitError = error; // Store error for error reporting
-        console.error(`❌ ${HARDWARE_MODE.toUpperCase()} initialization failed. Error Highlight Component should be displayed.`);
-        console.error(`   → Error details: ${error?.message || error}`);
-        console.error(`   → User can retry initialization after addressing the error.`);
+        console.error(`❌ [${errorCode}] ${errorDetails.title}`);
+        console.error(`   → ${error?.message || error}`);
+        console.error(`   → User can retry initialization after addressing the error`);
         // Set gpioInstance to null so we don't use it, but don't throw - let system continue
         gpioInstance = null;
       }
@@ -239,12 +262,17 @@ export class HardwareService {
         pressureInstance = new PressureSensor(false, CHAMBER_COUNT);
       } catch (error: any) {
         initializationErrors.push(error);
+        
+        // Use standardized error code for pressure sensor initialization failure
+        const errorCode: HardwareErrorCode = HARDWARE_ERROR_CODES.PRESSURE_SENSOR_INIT_FAILED;
+        const errorDetails = ERROR_CODE_DETAILS[errorCode];
+        
         // Store error state for pressure sensor initialization failures - don't throw immediately
         // This allows the Error Highlight Component to be displayed and user can retry
         this.lastPressureSensorInitError = error; // Store error for error reporting
-        console.error('❌ Pressure sensor initialization failed. Error Highlight Component should be displayed.');
-        console.error(`   → Error details: ${error?.message || error}`);
-        console.error(`   → User can retry initialization after addressing the error.`);
+        console.error(`❌ [${errorCode}] ${errorDetails.title}`);
+        console.error(`   → ${error?.message || error}`);
+        console.error(`   → User can retry initialization after addressing the error`);
         // Set pressureInstance to null so we don't use it, but don't throw - let system continue
         pressureInstance = null;
       }
@@ -334,6 +362,12 @@ export class HardwareService {
     } catch (error) {
       console.error('Hardware initialization failed:', error);
       this.isInitialized = false;
+      
+      // Ensure error is stored for error reporting
+      if (!this.lastHardwareInitError) {
+        this.lastHardwareInitError = error instanceof Error ? error : new Error(String(error));
+      }
+      
       // Note: initState will be set by startBackgroundInitialization() if called from there
       // Otherwise, set it here for synchronous initialization
       if (this.initState === HardwareInitState.INITIALIZING) {
@@ -2114,7 +2148,7 @@ export class HardwareService {
         const errorMsg = this.lastPressureSensorInitError.message || 'Pressure sensor initialization failed';
         return {
           hasErrors: true,
-          errorCodes: ['HW_003'], // PRESSURE_SENSOR_INIT_FAILED
+          errorCodes: [HARDWARE_ERROR_CODES.PRESSURE_SENSOR_INIT_FAILED],
           isInitialized: false,
           isMock: false, // Not using mock if initialization failed
           busNumber: 1,
@@ -2124,7 +2158,7 @@ export class HardwareService {
       // Fallback: pressure sensor not initialized (generic)
       return {
         hasErrors: true,
-        errorCodes: ['HW_003'],
+        errorCodes: [HARDWARE_ERROR_CODES.PRESSURE_SENSOR_INIT_FAILED],
         isInitialized: false,
         isMock: false, // Not mock - just not initialized
         busNumber: 1,
@@ -2263,7 +2297,7 @@ export class HardwareService {
         // EtherCAT initialization failed
         return {
           hasErrors: true,
-          errorCodes: ['HW_021'], // ETHERCAT_INIT_FAILED
+          errorCodes: [HARDWARE_ERROR_CODES.ETHERCAT_INIT_FAILED],
           isInitialized: false,
           library: 'ethercat-pysoem',
           connectionHealthy: false,
@@ -2273,7 +2307,7 @@ export class HardwareService {
         // UART initialization failed
         return {
           hasErrors: true,
-          errorCodes: ['HW_011'], // UART_INIT_FAILED
+          errorCodes: [HARDWARE_ERROR_CODES.UART_INIT_FAILED],
           isInitialized: false,
           library: 'uart-arduino',
           connectionHealthy: false,
@@ -2283,7 +2317,7 @@ export class HardwareService {
         // GPIO initialization failed
         return {
           hasErrors: true,
-          errorCodes: ['HW_001'], // GPIO_NOT_AVAILABLE / GPIO_INIT_FAILED
+          errorCodes: [HARDWARE_ERROR_CODES.GPIO_INIT_FAILED],
           isInitialized: false,
           library: 'gpio',
           lastError: errorMsg,
@@ -2293,7 +2327,7 @@ export class HardwareService {
       // Fallback: generic GPIO not available
       return {
         hasErrors: true,
-        errorCodes: ['HW_001'], // GPIO_NOT_AVAILABLE
+        errorCodes: [HARDWARE_ERROR_CODES.GPIO_INIT_FAILED],
         isInitialized: false,
         library: 'none',
         lastError: errorMsg,

@@ -15,13 +15,9 @@
 # Tag with systemd so USBService.ts can monitor via udevadm monitor --tag-match=systemd
 # NOTE: Only triggers systemd service - no direct mounting or script calls here
 # All processing is handled by usb-storage@.service to avoid duplicates
+# IMPORTANT: Only trigger on "add" action, NOT "change" - change events fire repeatedly
+# and cause duplicate service instances (ghost mounts)
 KERNEL=="sd[a-z][0-9]*", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="add", \
-  TAG+="systemd", \
-  ENV{SYSTEMD_WANTS}="usb-storage@%k.service"
-
-# USB storage partitions - change events (mount/unmount operations)
-# Only trigger service, no duplicate processing
-KERNEL=="sd[a-z][0-9]*", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="change", \
   TAG+="systemd", \
   ENV{SYSTEMD_WANTS}="usb-storage@%k.service"
 
@@ -32,21 +28,22 @@ KERNEL=="sd[a-z][0-9]*", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="remove
   RUN+="/bin/systemctl --no-block stop usb-storage@%k.service 2>/dev/null || true"
 
 # ----------------------------------------------------------------------------
-# USB Storage Disks (without partitions - sd[a-z])
+# USB Storage Disks (without partitions - sd[a-z]) - DISABLED
 # ----------------------------------------------------------------------------
-# Some USB devices don't have partitions, detect the whole disk
-# NOTE: Only triggers systemd service - no duplicate processing
-KERNEL=="sd[a-z]", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="add", \
-  TAG+="systemd", \
-  ENV{SYSTEMD_WANTS}="usb-storage@%k.service"
-
-KERNEL=="sd[a-z]", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="change", \
-  TAG+="systemd", \
-  ENV{SYSTEMD_WANTS}="usb-storage@%k.service"
-
-KERNEL=="sd[a-z]", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="remove", \
-  TAG+="systemd", \
-  RUN+="/bin/systemctl --no-block stop usb-storage@%k.service 2>/dev/null || true"
+# DISABLED: Removed to prevent duplicate mounts
+# When a USB device with partitions is inserted, udev fires events for BOTH:
+# - The disk device (e.g., sdc)
+# - The partition device (e.g., sdc1)
+# Since we only mount partitions, triggering services for disks causes duplicate
+# service instances and ghost mounts. Only partition-level rules are active.
+#
+# For USB devices without partitions, they will appear as sd[a-z][0-9]* anyway
+# (the partition numbering starts at 1), so partition rules will catch them.
+#
+# REMOVED RULES (kept for reference):
+# KERNEL=="sd[a-z]", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="add", ...
+# KERNEL=="sd[a-z]", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="change", ...
+# KERNEL=="sd[a-z]", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="remove", ...
 
 # ----------------------------------------------------------------------------
 # Alternative: Use udisks2 for automatic mounting (if available)
@@ -66,13 +63,11 @@ KERNEL=="sd[a-z][0-9]*", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{ID_FS_TYPE}
 # ----------------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------
-# Ensure proper permissions for mounted devices
+# Note: Directory creation and permissions are handled by:
+# - ensure-usb-detection.sh (creates /media/bot at boot)
+# - usb-mount-handler.sh (creates mount points as needed)
+# No need for redundant rules here.
 # ----------------------------------------------------------------------------
-# Set ownership and permissions for media directories
-KERNEL=="sd[a-z][0-9]*", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="add", \
-  RUN+="/bin/mkdir -p /media/bot", \
-  RUN+="/bin/chown bot:bot /media/bot 2>/dev/null || true", \
-  RUN+="/bin/chmod 755 /media/bot 2>/dev/null || true"
 
 # ============================================================================
 # USB Printer Device Detection and systemd Integration

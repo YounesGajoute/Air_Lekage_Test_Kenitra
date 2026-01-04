@@ -1049,14 +1049,44 @@ async function initializeServices(): Promise<void> {
           console.log('✅ Hardware service initialization completed in background');
           // Notify frontend if window is ready
           if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('hardware:init-complete', { success: true });
+            mainWindow.webContents.send('hardware:init-complete', { 
+              success: true,
+              message: 'Hardware initialization completed successfully'
+            });
           }
         } else if (state === 'failed') {
           console.warn('⚠️  Hardware service initialization failed in background');
           console.warn('   App will continue with limited hardware functionality');
-          // Notify frontend if window is ready
+          
+          // Get error details for better user feedback
+          let errorMessage = 'Hardware initialization failed. Please check hardware connection and permissions.';
+          let errorCodes: string[] = [];
+          let isInitialized = false;
+          
+          if (hardware) {
+            const errorState = hardware.getGPIOErrorState();
+            errorMessage = errorState.lastError || errorMessage;
+            errorCodes = errorState.errorCodes || [];
+            isInitialized = errorState.isInitialized || false;
+          }
+          
+          // Notify frontend if window is ready with error details
           if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('hardware:init-complete', { success: false });
+            mainWindow.webContents.send('hardware:init-complete', { 
+              success: false,
+              message: errorMessage,
+              errorCodes: errorCodes,
+              isInitialized: isInitialized
+            });
+          }
+        } else if (state === 'initializing') {
+          console.log('⏳ Hardware service initialization in progress...');
+          // Optionally notify frontend of initialization progress
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('hardware:init-progress', { 
+              state: 'initializing',
+              message: 'Initializing hardware...'
+            });
           }
         }
       });

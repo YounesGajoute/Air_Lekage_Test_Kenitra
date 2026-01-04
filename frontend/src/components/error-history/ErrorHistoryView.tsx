@@ -365,6 +365,17 @@ export default function ErrorHistoryView() {
     }
   })
 
+  // Setup scrollable container for nested table (horizontal scrolling)
+  const tableScrollRef = useScrollable({
+    direction: 'horizontal',
+    gestures: {
+      swipeThreshold: 50,
+      swipeTimeout: 300,
+      enableVerticalSwipe: false,
+      enableHorizontalSwipe: true,
+    }
+  })
+
   return (
     <div style={{ 
       height: 'calc(100vh - 160px)', 
@@ -407,7 +418,7 @@ export default function ErrorHistoryView() {
       <div 
         ref={errorHistoryScrollRef}
         className="scrollable-vertical" 
-        style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minHeight: 0, paddingRight: '25px', touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' as any }}
+        style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minHeight: 0, paddingRight: '10px', touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' as any }}
       >
       {/* Error Records Table */}
       {loading && errors.length === 0 ? (
@@ -430,12 +441,19 @@ export default function ErrorHistoryView() {
         <>
 
           <div
+            ref={tableScrollRef}
+            className="scrollable-horizontal"
             style={{
               backgroundColor: colors.white,
               borderRadius: '8px',
               padding: '20px',
+              paddingRight: '10px',
               border: `1px solid ${colors.border}`,
               overflowX: 'auto',
+              overflowY: 'hidden',
+              minWidth: 0,
+              touchAction: 'pan-x',
+              WebkitOverflowScrolling: 'touch' as any,
             }}
           >
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '1000px' }}>

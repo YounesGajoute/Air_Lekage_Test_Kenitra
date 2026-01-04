@@ -87,12 +87,26 @@ class EtherCATBridge:
                 raise Exception(f"Interface '{self.interface}' does not exist. Available interfaces: {self._list_interfaces()}")
             
             # Check interface carrier status before attempting to open
+            # CRITICAL: Carrier check helps catch connection issues early, but some interfaces
+            # may not report carrier correctly. We check but allow the open() call to proceed
+            # as a fallback, as it may succeed even without carrier (e.g., virtual interfaces).
             carrier_path = f"/sys/class/net/{self.interface}/carrier"
+            carrier_checked = False
+            carrier_status_value = None
+            
             if os.path.exists(carrier_path):
                 try:
                     with open(carrier_path, 'r') as f:
-                        carrier_status = f.read().strip()
-                    if carrier_status == "0":
+                        carrier_status_value = f.read().strip()
+                    carrier_checked = True
+                    
+                    if carrier_status_value == "0":
+                        # NO-CARRIER detected - this is a retryable condition
+                        # The interface might not have carrier yet if:
+                        # 1. Device is still powering up (common at boot time)
+                        # 2. Device is not connected (permanent issue)
+                        # 3. Cable is disconnected (temporary/permanent)
+                        # We raise an exception so the retry logic can handle it appropriately
                         raise Exception(
                             f"Interface '{self.interface}' has no carrier signal (NO-CARRIER). "
                             f"This indicates no physical connection to EtherCAT device.\n"
@@ -101,13 +115,19 @@ class EtherCATBridge:
                             f"  2. Verify EtherCAT device is powered on\n"
                             f"  3. Check cable integrity\n"
                             f"  4. Verify interface status: ip link show {self.interface}\n"
-                            f"  5. Try: sudo ip link set {self.interface} up (if interface is down)"
+                            f"  5. Try: sudo ip link set {self.interface} up (if interface is down)\n"
+                            f"  6. Wait a few seconds if device was just powered on (carrier may appear shortly)"
                         )
+                    elif carrier_status_value == "1":
+                        print(f"✓ Carrier signal detected on {self.interface}", file=sys.stderr)
                 except IOError as io_error:
                     # If we can't read carrier file (permissions, etc.), continue anyway
                     # This might be a virtual interface or permission issue
                     print(f"⚠️  Could not check carrier status: {io_error}", file=sys.stderr)
-                # Note: Our intentional Exception for NO-CARRIER will propagate to outer handler
+                    print(f"   Proceeding anyway (interface may not support carrier detection)", file=sys.stderr)
+                except Exception as carrier_exception:
+                    # Re-raise carrier exceptions (NO-CARRIER) so retry logic can handle them
+                    raise
             
             self.master = pysoem.Master()
             
@@ -290,116 +310,101 @@ class EtherCATBridge:
                     # According to XML: BackToSafeopTimeout = 200ms
                     # Device will drop to SAFEOP if process data stops for >200ms
                     # Must start maintainer BEFORE verification to ensure continuous process data
-                    print("Starting OP state maintainer (continuous process data exchange)...", file=sys.stderr)
+                    # (matching test_ethercat_io.py:655-658)
+                    print("\n⚠️  CRITICAL: Starting continuous process data exchange", file=sys.stderr)
+                    print("   Device requires process data every <200ms to stay in OP state", file=sys.stderr)
+                    print("   (XML: BackToSafeopTimeout = 200ms)", file=sys.stderr)
+                    print("   Process data cycle: 5ms (200Hz) to ensure OP state maintenance", file=sys.stderr)
                     self._start_op_state_maintainer()
-                    time.sleep(0.05)  # Brief delay to let maintainer start
+                    time.sleep(0.1)  # Give maintainer time to start (matching test_ethercat_io.py:658)
                     
-                    # Wait for all slaves to reach OP state with retries (matching test_ethercat_io.py:560-583)
-                    # CRITICAL: retry_delay must be < 200ms to prevent device from dropping to SAFEOP
-                    # Maintainer is already running, so we can check more frequently
+                    # Wait for target slave to reach OP state with retries (matching test_ethercat_io.py:560-583)
+                    # CRITICAL: Pattern matches test_ethercat_io.py exactly for consistency
+                    # The OP state maintainer is already running, sending process data continuously
                     max_retries = 20  # Matching test_ethercat_io.py:560
-                    retry_delay = 0.1  # 100ms between retries (less than 200ms timeout, maintainer sends data every 5ms)
-                    all_slaves_ok = False
+                    retry_delay = 0.2  # 200ms between retries (matching test_ethercat_io.py:578)
+                    op_reached = False
                     
                     for retry in range(max_retries):
-                        # Read current state of all slaves
+                        # Read current state (matching test_ethercat_io.py:563)
                         self.master.read_state()
+                        target_slave = self.master.slaves[target_slave_pos]
+                        current_state = target_slave.state
+                        state_name = self._get_state_name(current_state)
                         
-                        all_slaves_ok = True
-                        slave_states = []
-                        
-                        for slave_pos in range(len(self.master.slaves)):
-                            slave = self.master.slaves[slave_pos]
-                            state_name = self._get_state_name(slave.state)
-                            slave_states.append(f"Slave {slave_pos} ({slave.name}): {state_name} ({slave.state})")
-                            
-                            if slave.state != OP_STATE:
-                                all_slaves_ok = False
-                                # If slave is stuck in a state, try to transition again
-                                if retry > 5 and retry % 5 == 0:  # Every 5 retries after initial 5
-                                    print(f"   Retrying OP transition for slave {slave_pos} (current state: {state_name})...", file=sys.stderr)
-                                    try:
-                                        self.master.state = OP_STATE
-                                        self.master.write_state()
-                                        time.sleep(0.1)
-                                        self.master.read_state()
-                                        # Process data is already being sent by maintainer thread
-                                    except Exception as e:
-                                        print(f"   ⚠️  Retry transition error: {e}", file=sys.stderr)
-                        
-                        if all_slaves_ok:
-                            # Verify it stays in OP by checking again (matching test_ethercat_io.py:568-574)
-                            # Process data is continuously sent by maintainer thread, so just verify
-                            time.sleep(0.1)  # Matching test_ethercat_io.py:569
+                        if current_state == OP_STATE:
+                            # CRITICAL: Verify it stays in OP by checking again (matching test_ethercat_io.py:568-574)
+                            # This double-check ensures the device is stable in OP state
+                            time.sleep(0.1)  # Matching test_ethercat_io.py:569 - delay before second check
                             self.master.read_state()
-                            if all(s.state == OP_STATE for s in self.master.slaves):
-                                print(f"✅ All {len(self.master.slaves)} slave(s) confirmed in OP state (verified after {retry+1} attempts)", file=sys.stderr)
+                            target_slave = self.master.slaves[target_slave_pos]
+                            if target_slave.state == OP_STATE:
+                                # Confirmed: slave is in OP state and verified twice
+                                op_reached = True
+                                print(f"✅ Device confirmed in OP state (verified after {retry+1} attempts)", file=sys.stderr)
                                 break
-                            else:
-                                all_slaves_ok = False
                         else:
                             if retry < max_retries - 1:
-                                # Process data is continuously sent by maintainer thread
-                                # Just wait and check again
-                                if retry % 5 == 0 or retry < 3:  # Log every 5 retries or first 3
-                                    current_state = self.master.slaves[0].state if len(self.master.slaves) > 0 else 0
-                                    state_name = {1: "INIT", 2: "PREOP", 4: "SAFEOP", 8: "OP"}.get(current_state, f"UNKNOWN({current_state})")
-                                    print(f"   Waiting for OP state... (current: {state_name}, attempt {retry+1}/{max_retries})", file=sys.stderr)
-                                time.sleep(retry_delay)
-                            else:
-                                # Last attempt failed - report detailed state
-                                print("❌ Not all slaves reached OP state after retries:", file=sys.stderr)
-                                for state_info in slave_states:
-                                    print(f"   {state_info}", file=sys.stderr)
-                                # Try one more transition attempt
-                                print("   Making final OP transition attempt...", file=sys.stderr)
-                                try:
-                                    self.master.state = OP_STATE
-                                    self.master.write_state()
-                                    time.sleep(0.2)
-                                    self.master.read_state()
-                                    # Process data is continuously sent by maintainer thread
-                                    # Check one more time
-                                    all_slaves_ok = all(s.state == OP_STATE for s in self.master.slaves)
-                                    if all_slaves_ok:
-                                        print("✅ Final transition attempt succeeded!", file=sys.stderr)
-                                        break
-                                except Exception as e:
-                                    print(f"   Final attempt error: {e}", file=sys.stderr)
+                                # Log progress (matching test_ethercat_io.py:576-577)
+                                print(f"   Waiting for OP state... (current: {state_name}, attempt {retry+1}/{max_retries})", file=sys.stderr)
+                            time.sleep(retry_delay)  # Matching test_ethercat_io.py:578
                     
-                    if not all_slaves_ok:
-                        # Get final states for error message
-                        final_states = []
+                    if not op_reached:
+                        # Final state check for error message (matching test_ethercat_io.py:580-583)
                         self.master.read_state()
-                        for slave_pos in range(len(self.master.slaves)):
-                            slave = self.master.slaves[slave_pos]
-                            final_states.append(f"Slave {slave_pos} ({slave.name}): {self._get_state_name(slave.state)} ({slave.state})")
-                        raise Exception(f"Not all slaves reached OP state after {max_retries} retries. Final states: {'; '.join(final_states)}. Check device connections, power, and PDO configuration.")
+                        target_slave = self.master.slaves[target_slave_pos]
+                        current_state = target_slave.state
+                        state_name = self._get_state_name(current_state)
+                        print(f"✗ Failed to reach OP state after {max_retries} attempts", file=sys.stderr)
+                        print(f"   Current state: {state_name} ({current_state})", file=sys.stderr)
+                        raise Exception(f"Device did not reach OP state (current: {current_state})")
+                    
+                    # Verify all other slaves are also in OP state (if multiple slaves)
+                    if len(self.master.slaves) > 1:
+                        self.master.read_state()
+                        all_slaves_ok = all(s.state == OP_STATE for s in self.master.slaves)
+                        if not all_slaves_ok:
+                            slave_states = []
+                            for slave_pos in range(len(self.master.slaves)):
+                                slave = self.master.slaves[slave_pos]
+                                state_name = self._get_state_name(slave.state)
+                                slave_states.append(f"Slave {slave_pos} ({slave.name}): {state_name} ({slave.state})")
+                            print("⚠️  WARNING: Not all slaves are in OP state:", file=sys.stderr)
+                            for state_info in slave_states:
+                                print(f"   {state_info}", file=sys.stderr)
+                            print("   Continuing with target slave only...", file=sys.stderr)
                 else:
-                    # Already in OP state - check if PDOs are mapped
-                    print("Device already in OP state - checking PDO mapping...", file=sys.stderr)
+                    # Already in OP state - device initialized by main application (matching test_ethercat_io.py:526-527)
+                    print("\n✓ Device already in OP state (initialized by main application)", file=sys.stderr)
+                    print("   Skipping state transitions - using existing initialization", file=sys.stderr)
+                    
+                    # Check if PDOs are already mapped by checking output buffer (matching test_ethercat_io.py:529-536)
+                    # If output buffer is available, PDOs are already mapped
                     if hasattr(target_slave, 'output') and len(target_slave.output) > 0:
-                        print("✓ PDOs already mapped (output buffer available)", file=sys.stderr)
+                        print("   ✓ PDOs already mapped (output buffer available)", file=sys.stderr)
+                        io_map_size = len(target_slave.output) + (len(target_slave.input) if hasattr(target_slave, 'input') else 0)
                     else:
-                        print("Mapping PDOs...", file=sys.stderr)
+                        # PDOs not mapped yet - map them (matching test_ethercat_io.py:538-545)
+                        print("   Mapping PDOs...", file=sys.stderr)
                         try:
                             io_map_size = self.master.config_map()
-                            print(f"✓ PDO mapping complete (IO map size: {io_map_size} bytes)", file=sys.stderr)
+                            print(f"   ✓ PDO mapping complete (IO map size: {io_map_size} bytes)", file=sys.stderr)
                         except Exception as e:
-                            print(f"⚠️  PDO mapping warning: {e}", file=sys.stderr)
-                            print("   (PDOs may already be mapped)", file=sys.stderr)
+                            print(f"   ⚠️  PDO mapping warning: {e}", file=sys.stderr)
+                            print("      (PDOs may already be mapped)", file=sys.stderr)
+                            io_map_size = 4  # Default: 2 bytes output + 2 bytes input
                         
-                        # Verify device is still in OP state after mapping
+                        # Verify device is still in OP state after mapping (matching test_ethercat_io.py:547-557)
                         self.master.read_state()
                         target_slave = self.master.slaves[target_slave_pos]
                         if target_slave.state != OP_STATE:
-                            print(f"⚠️  Device state changed to {target_slave.state}, transitioning back to OP...", file=sys.stderr)
+                            print(f"   ⚠️  Device state changed to {target_slave.state}, transitioning back to OP...", file=sys.stderr)
                             self.master.state = OP_STATE
                             self.master.write_state()
-                            time.sleep(0.2)
+                            time.sleep(0.2)  # Matching test_ethercat_io.py:554
                             self.master.read_state()
                             if target_slave.state == OP_STATE:
-                                print("✓ Device back in OP state", file=sys.stderr)
+                                print("   ✓ Device back in OP state", file=sys.stderr)
                             else:
                                 raise Exception(f"Failed to maintain OP state (current: {target_slave.state})")
                 
@@ -410,18 +415,35 @@ class EtherCATBridge:
                     self._start_op_state_maintainer()
                     time.sleep(0.1)  # Give maintainer time to start (matching test_ethercat_io.py:658)
                 
-                # Clear all outputs initially (like test_ethercat_io.py:635-643)
+                # Diagnostic: Check output/input buffer sizes (matching test_ethercat_io.py:625-633)
                 target_slave = self.master.slaves[target_slave_pos]
+                print(f"\nDiagnostic Information:", file=sys.stderr)
+                print(f"  Output buffer size: {len(target_slave.output)} bytes", file=sys.stderr)
+                print(f"  Input buffer size: {len(target_slave.input)} bytes", file=sys.stderr)
+                
+                # Check if output buffer is available (matching test_ethercat_io.py:635-643)
+                if len(target_slave.output) == 0:
+                    print("  ⚠️  WARNING: Output buffer is empty!", file=sys.stderr)
+                    print("     This indicates PDO mapping may not be correct", file=sys.stderr)
+                    print("     Outputs may not work - check XML configuration", file=sys.stderr)
+                elif len(target_slave.output) < 2:
+                    print(f"  ⚠️  WARNING: Output buffer is only {len(target_slave.output)} bytes (expected 2)", file=sys.stderr)
+                
+                # Clear all outputs initially (matching test_ethercat_io.py:645-653)
                 if len(target_slave.output) >= 2:
                     target_slave.output = struct.pack('<H', 0x0000)
-                    # Send process data multiple times to ensure it's received
+                    # Send process data multiple times to ensure it's received (matching test_ethercat_io.py:648-651)
                     for _ in range(5):
                         self.master.send_processdata()
                         self.master.receive_processdata(2000)
-                        time.sleep(0.01)
+                        time.sleep(0.01)  # Matching test_ethercat_io.py:650
                     # Reset tracked states
                     self.output_states = [0] * self.num_outputs
                     print("✓ All outputs cleared", file=sys.stderr)
+                else:
+                    print(f"⚠️  Cannot clear outputs - output buffer too small", file=sys.stderr)
+                    print(f"   Expected at least 2 bytes, got {len(target_slave.output)}", file=sys.stderr)
+                    print("   Outputs may not be controllable via process data", file=sys.stderr)
                 
                 self.is_initialized = True
                 return {"status": "ok", "slave_count": len(self.master.slaves)}

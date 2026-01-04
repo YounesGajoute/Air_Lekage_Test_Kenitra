@@ -3,13 +3,55 @@
    Optimized for natural touch gestures
    =================================== */
 
+/* ===================================
+   100PX OPTIMIZED SCROLLBAR SYSTEM
+   Professional scrollbar with gradient styling
+   Maximum width for Chromium browsers (100px hard limit)
+   =================================== */
+
+/* CRITICAL: Force scrollbar width FIRST - before any other styles */
+/* This must come first to ensure it applies to all scrollbars */
+/* Chrome-specific: Ensure scrollbar width is enforced (max: 100px) */
+*::-webkit-scrollbar {
+  width: var(--scrollbar-width) !important;
+  height: var(--scrollbar-height) !important;
+  display: block !important;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: var(--scrollbar-width) !important;
+  height: var(--scrollbar-height) !important;
+  display: block !important;
+}
+
+/* Force all scrollable elements to use 100px scrollbar in Chrome */
+div::-webkit-scrollbar,
+section::-webkit-scrollbar,
+article::-webkit-scrollbar,
+main::-webkit-scrollbar,
+aside::-webkit-scrollbar,
+nav::-webkit-scrollbar,
+header::-webkit-scrollbar,
+footer::-webkit-scrollbar {
+  width: var(--scrollbar-width) !important;
+  height: var(--scrollbar-height) !important;
+  display: block !important;
+}
+
 /* CSS Variables for easy customization */
 :root {
-  --scrollbar-width: 64px;
-  --scrollbar-color: #00B2E3;
-  --scrollbar-color-hover: #0088a9;
+  --scrollbar-width: 100px;
+  --scrollbar-height: 100px;
+  --scrollbar-thumb-color: #667eea;
+  --scrollbar-thumb-hover: #764ba2;
+  --scrollbar-track-color: #f0f0f0;
+  --scrollbar-border-color: #e0e0e0;
+  --scrollbar-border-width: 2px;
+  --scrollbar-border-radius: 8px;
+  --scrollbar-min-thumb-height: 150px;
   --touch-target-min: 50px;
-  --scrollbar-padding: 25px;
+  --scrollbar-padding: 10px;
 }
 
 /* ===================================
@@ -63,121 +105,81 @@ body {
   /* CRITICAL: Enable touch scrolling */
   touch-action: pan-y pan-x;
   -webkit-overflow-scrolling: touch;
-  /* Remove tap highlight */
-  -webkit-tap-highlight-color: transparent;
   /* Prevent text selection in kiosk mode */
   -webkit-user-select: none;
   -moz-user-select: none;
   -ms-user-select: none;
   user-select: none;
-  /* Prevent context menu on long press */
-  -webkit-touch-callout: none;
   /* Hide cursor on all UI elements */
   cursor: none !important;
+  /* Ensure pointer events work */
+  pointer-events: auto !important;
+  /* Prevent context menu on long press */
+  -webkit-touch-callout: none;
 }
 
 #root {
-  height: 100vh;
+  height: 100%;
   overflow: hidden;
   /* IMPORTANT: Allow scrolling within containers */
   /* Enable touch scrolling */
   touch-action: pan-y pan-x;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  /* Hide cursor on all UI elements */
-  cursor: none !important;
-  /* Allow scrolling while preventing zoom */
-  pointer-events: auto;
 }
 
 /* ===================================
-   KIOSK MODE (Default - can be toggled)
+   TOUCH GESTURE OPTIMIZATIONS
    =================================== */
 
-.kiosk-mode,
-.kiosk-mode * {
-  cursor: none !important;
-  user-select: none !important;
-  -webkit-user-select: none !important;
+/* Prevent zoom on double-tap but allow scrolling */
+* {
+  touch-action: manipulation;
 }
 
-/* Default mode: keep cursor hidden (kiosk mode) */
-body:not(.kiosk-mode) {
-  cursor: none !important;
-}
-
-/* Hide cursor on all pseudo-elements and states */
-*, *::before, *::after, *:hover, *:active, *:focus, *:visited {
-  cursor: none !important;
-}
-
-/* No text selection anywhere - kiosk mode */
-input, textarea, [contenteditable="true"] {
-  -webkit-user-select: none !important;
-  -moz-user-select: none !important;
-  -ms-user-select: none !important;
-  user-select: none !important;
-  /* Hide cursor on all UI elements */
-  cursor: none !important;
-}
-
-/* Hide cursor on all interactive elements */
-button, a, input, textarea, select, [role="button"], [onclick], [tabindex] {
-  cursor: none !important;
-  /* Ensure touch events work on all interactive elements */
+/* Buttons and interactive elements should use manipulation to prevent zoom but allow single-finger panning for scrolling */
+button,
+a,
+[role="button"],
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+select {
   /* Use manipulation to prevent zoom but allow single-finger panning for scrolling */
-  touch-action: manipulation !important;
+  touch-action: manipulation;
+  /* Ensure pointer events work */
   pointer-events: auto !important;
-  -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
+  /* Prevent text selection */
   -webkit-user-select: none;
   -moz-user-select: none;
   -ms-user-select: none;
   user-select: none;
 }
 
-.min-h-screen {
-  overflow: hidden;
-  height: 100vh;
-}
-
-/* ===================================
-   TOUCH-FRIENDLY INTERACTIONS
-   =================================== */
-
-/* Touch target sizes - Android Material Design guidelines */
-.touch-target {
-  min-height: 48px;
-  min-width: 48px;
-  padding: 12px 16px;
-  -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
-}
-
-.touch-target-lg {
-  min-height: 60px;
-  min-width: 60px;
-  padding: 16px 20px;
-  -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
-}
-
-/* Interactive elements */
-button, a, [role="button"], [onclick] {
-  /* Allow tap gestures while preventing double-tap zoom */
+/* Input fields should allow text selection */
+input[type="text"],
+input[type="number"],
+input[type="email"],
+input[type="password"],
+input[type="search"],
+input[type="tel"],
+input[type="url"],
+textarea {
   touch-action: manipulation;
-  -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
-  /* Ensure minimum touch target */
-  min-height: 44px;
-  min-width: 44px;
+  /* Allow text selection in input fields */
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+  user-select: text;
 }
 
-/* Buttons inside scrollable areas should not block scrolling */
-.scrollable-vertical button,
-.scrollable-horizontal button,
-.scrollable-both button,
-.scrollable-container button {
-  /* Allow parent scrolling to work */
-  touch-action: manipulation;
-  /* Ensure buttons are still clickable */
-  pointer-events: auto;
+/* Scrollable containers should allow panning */
+.scrollable-container,
+.scrollable-area,
+.scrollable-vertical,
+.scrollable-horizontal,
+.scrollable-both {
+  touch-action: pan-y pan-x;
 }
 
 /* ===================================
@@ -202,6 +204,13 @@ button, a, [role="button"], [onclick] {
   /* Prevent text selection during gestures */
   -webkit-user-select: none;
   user-select: none;
+  /* Enable drag-to-scroll cursor */
+  cursor: grab;
+}
+
+.scrollable-container:active,
+.scrollable-area:active {
+  cursor: grabbing;
 }
 
 /* Vertical scrolling only */
@@ -216,6 +225,12 @@ button, a, [role="button"], [onclick] {
   overscroll-behavior-x: none;
   /* Ensure touch events are captured */
   -webkit-touch-callout: none;
+  /* Enable drag-to-scroll cursor */
+  cursor: grab;
+}
+
+.scrollable-vertical:active {
+  cursor: grabbing;
 }
 
 /* Horizontal scrolling only */
@@ -230,6 +245,12 @@ button, a, [role="button"], [onclick] {
   overscroll-behavior-y: none;
   /* Ensure touch events are captured */
   -webkit-touch-callout: none;
+  /* Enable drag-to-scroll cursor */
+  cursor: grab;
+}
+
+.scrollable-horizontal:active {
+  cursor: grabbing;
 }
 
 /* Both directions */
@@ -240,68 +261,159 @@ button, a, [role="button"], [onclick] {
   -webkit-overflow-scrolling: touch !important;
   scroll-behavior: smooth;
   overscroll-behavior: contain;
+  /* Enable drag-to-scroll cursor */
+  cursor: grab;
+}
+
+.scrollable-both:active {
+  cursor: grabbing;
 }
 
 /* ===================================
-   CUSTOM SCROLLBARS (Desktop & Touch)
+   GLOBAL SCROLLBAR STYLING (Body Element)
    =================================== */
 
-/* Firefox */
+/* Firefox - Modern CSS Standard */
+/* Note: Firefox doesn't support custom scrollbar widths, so we use 'auto' */
+/* The webkit scrollbar styles below will handle the 100px width for Chrome/Safari/Edge */
+body {
+  scrollbar-width: auto;
+  scrollbar-color: var(--scrollbar-thumb-color) var(--scrollbar-track-color);
+}
+
+/* Webkit (Chrome, Safari, Edge) - Global Body Scrollbar */
+body::-webkit-scrollbar {
+  width: var(--scrollbar-width) !important;
+  height: var(--scrollbar-height) !important;
+  display: block !important;
+}
+
+body::-webkit-scrollbar-track {
+  background: var(--scrollbar-track-color);
+  border: 1px solid var(--scrollbar-border-color);
+  border-radius: 0;
+}
+
+body::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, 
+    var(--scrollbar-thumb-color) 0%, 
+    var(--scrollbar-thumb-hover) 100%);
+  border: var(--scrollbar-border-width) solid transparent;
+  border-radius: var(--scrollbar-border-radius);
+  background-clip: padding-box;
+  min-height: var(--scrollbar-min-thumb-height);
+  transition: all 0.2s ease;
+  cursor: grab;
+}
+
+body::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, 
+    var(--scrollbar-thumb-hover) 0%, 
+    var(--scrollbar-thumb-color) 100%);
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
+}
+
+body::-webkit-scrollbar-thumb:active {
+  background: var(--scrollbar-thumb-color);
+  box-shadow: 0 1px 4px rgba(102, 126, 234, 0.6);
+  cursor: grabbing;
+}
+
+/* Scrollbar buttons (arrows) - Optional */
+body::-webkit-scrollbar-button {
+  display: block;
+  height: var(--scrollbar-height);
+  width: var(--scrollbar-width);
+  background: var(--scrollbar-track-color);
+  border: 1px solid var(--scrollbar-border-color);
+}
+
+body::-webkit-scrollbar-button:vertical:start:decrement {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 4l-4 4h8z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+body::-webkit-scrollbar-button:vertical:end:increment {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8l4-4H2z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+body::-webkit-scrollbar-button:horizontal:start:decrement {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M4 6l4-4v8z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+body::-webkit-scrollbar-button:horizontal:end:increment {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M8 6l-4 4V2z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+body::-webkit-scrollbar-corner {
+  background: var(--scrollbar-track-color);
+  border: 1px solid var(--scrollbar-border-color);
+}
+
+/* ===================================
+   CUSTOM SCROLLBARS (Reusable Class)
+   =================================== */
+
+/* Firefox - For scrollable containers */
 .scrollable-container,
 .scrollable-area,
 .scrollable-vertical,
 .scrollable-horizontal,
-.scrollable-both {
+.scrollable-both,
+.custom-scrollbar {
   scrollbar-width: auto;
-  scrollbar-color: var(--scrollbar-color) #f0f0f0;
-  /* Smooth scrolling */
+  scrollbar-color: var(--scrollbar-thumb-color) var(--scrollbar-track-color);
   scroll-behavior: smooth;
-  /* Prevent overscroll bounce on touch devices */
   overscroll-behavior: contain;
-  /* Ensure proper touch scrolling */
   -webkit-overflow-scrolling: touch;
 }
 
-/* Webkit (Chrome, Safari, Edge) */
+/* Webkit (Chrome, Safari, Edge) - For scrollable containers */
 .scrollable-container::-webkit-scrollbar,
 .scrollable-area::-webkit-scrollbar,
 .scrollable-vertical::-webkit-scrollbar,
 .scrollable-horizontal::-webkit-scrollbar,
-.scrollable-both::-webkit-scrollbar {
-  width: var(--scrollbar-width);
-  height: var(--scrollbar-width);
-  /* Ensure scrollbar is always visible for touch interaction */
-  -webkit-appearance: none;
+.scrollable-both::-webkit-scrollbar,
+.custom-scrollbar::-webkit-scrollbar {
+  width: var(--scrollbar-width) !important;
+  height: var(--scrollbar-height) !important;
+  display: block !important;
 }
 
 .scrollable-container::-webkit-scrollbar-track,
 .scrollable-area::-webkit-scrollbar-track,
 .scrollable-vertical::-webkit-scrollbar-track,
 .scrollable-horizontal::-webkit-scrollbar-track,
-.scrollable-both::-webkit-scrollbar-track {
-  background: #f0f0f0;
-  border-radius: 32px;
-  border: 5px solid #e0e0e0;
-  margin: 10px 0;
-  /* Ensure track is touchable */
-  -webkit-tap-highlight-color: transparent;
+.scrollable-both::-webkit-scrollbar-track,
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: var(--scrollbar-track-color);
+  border: 1px solid var(--scrollbar-border-color);
+  border-radius: 0;
 }
 
 .scrollable-container::-webkit-scrollbar-thumb,
 .scrollable-area::-webkit-scrollbar-thumb,
 .scrollable-vertical::-webkit-scrollbar-thumb,
 .scrollable-horizontal::-webkit-scrollbar-thumb,
-.scrollable-both::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--scrollbar-color) 0%, var(--scrollbar-color-hover) 100%);
-  border-radius: 32px;
-  border: 6px solid #f0f0f0;
-  min-height: 90px;
-  min-width: 90px;
+.scrollable-both::-webkit-scrollbar-thumb,
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, 
+    var(--scrollbar-thumb-color) 0%, 
+    var(--scrollbar-thumb-hover) 100%);
+  border: var(--scrollbar-border-width) solid transparent;
+  border-radius: var(--scrollbar-border-radius);
+  background-clip: padding-box;
+  min-height: var(--scrollbar-min-thumb-height);
   transition: all 0.2s ease;
-  /* Ensure thumb is touchable and draggable */
+  cursor: grab;
   -webkit-tap-highlight-color: transparent;
-  cursor: pointer;
-  /* Improve touch interaction */
   touch-action: pan-y;
 }
 
@@ -309,20 +421,22 @@ button, a, [role="button"], [onclick] {
 .scrollable-area::-webkit-scrollbar-thumb:hover,
 .scrollable-vertical::-webkit-scrollbar-thumb:hover,
 .scrollable-horizontal::-webkit-scrollbar-thumb:hover,
-.scrollable-both::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, var(--scrollbar-color-hover) 0%, #0077a0 100%);
-  border: 6px solid #e0e0e0;
-  box-shadow: 0 3px 10px rgba(0, 178, 227, 0.4);
+.scrollable-both::-webkit-scrollbar-thumb:hover,
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, 
+    var(--scrollbar-thumb-hover) 0%, 
+    var(--scrollbar-thumb-color) 100%);
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
 }
 
 .scrollable-container::-webkit-scrollbar-thumb:active,
 .scrollable-area::-webkit-scrollbar-thumb:active,
 .scrollable-vertical::-webkit-scrollbar-thumb:active,
 .scrollable-horizontal::-webkit-scrollbar-thumb:active,
-.scrollable-both::-webkit-scrollbar-thumb:active {
-  background: linear-gradient(180deg, #0077a0 0%, #006080 100%);
-  box-shadow: 0 2px 6px rgba(0, 178, 227, 0.6);
-  /* Ensure active state works on touch */
+.scrollable-both::-webkit-scrollbar-thumb:active,
+.custom-scrollbar::-webkit-scrollbar-thumb:active {
+  background: var(--scrollbar-thumb-color);
+  box-shadow: 0 1px 4px rgba(102, 126, 234, 0.6);
   cursor: grabbing;
 }
 
@@ -330,8 +444,10 @@ button, a, [role="button"], [onclick] {
 .scrollable-area::-webkit-scrollbar-corner,
 .scrollable-vertical::-webkit-scrollbar-corner,
 .scrollable-horizontal::-webkit-scrollbar-corner,
-.scrollable-both::-webkit-scrollbar-corner {
-  background: #f0f0f0;
+.scrollable-both::-webkit-scrollbar-corner,
+.custom-scrollbar::-webkit-scrollbar-corner {
+  background: var(--scrollbar-track-color);
+  border: 1px solid var(--scrollbar-border-color);
 }
 
 /* ===================================
@@ -341,10 +457,10 @@ button, a, [role="button"], [onclick] {
 .settings-content-area {
   /* Firefox scrollbar */
   scrollbar-width: auto;
-  scrollbar-color: var(--scrollbar-color) #f0f0f0;
+  scrollbar-color: var(--scrollbar-thumb-color) var(--scrollbar-track-color);
   /* Smooth scrolling */
   scroll-behavior: smooth;
-  /* Add right padding to accommodate larger scrollbar */
+  /* Add right padding to accommodate scrollbar */
   padding-right: var(--scrollbar-padding);
   /* Allow touch scrolling */
   touch-action: pan-y !important;
@@ -354,46 +470,63 @@ button, a, [role="button"], [onclick] {
   overscroll-behavior: contain;
   /* Ensure proper scrolling */
   overflow-anchor: none;
+  /* Enable drag-to-scroll cursor */
+  cursor: grab;
+}
+
+.settings-content-area:active {
+  cursor: grabbing;
 }
 
 /* Webkit scrollbar (Chrome, Safari, Edge) */
-.settings-content-area::-webkit-scrollbar {
-  width: var(--scrollbar-width);
+.settings-content-area::-webkit-scrollbar,
+.settings-content-area.scrollable-vertical::-webkit-scrollbar,
+.settings-content-area.scrollable-container::-webkit-scrollbar,
+.settings-content-area.scrollable-area::-webkit-scrollbar,
+.settings-content-area.scrollable-horizontal::-webkit-scrollbar,
+.settings-content-area.scrollable-both::-webkit-scrollbar {
+  width: var(--scrollbar-width) !important;
+  height: var(--scrollbar-height) !important;
+  display: block !important;
 }
 
 .settings-content-area::-webkit-scrollbar-track {
-  background: #f0f0f0;
-  border-radius: 32px;
-  border: 5px solid #e0e0e0;
-  margin: 10px 0;
+  background: var(--scrollbar-track-color);
+  border: 1px solid var(--scrollbar-border-color);
+  border-radius: 0;
 }
 
 .settings-content-area::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--scrollbar-color) 0%, var(--scrollbar-color-hover) 100%);
-  border-radius: 32px;
-  border: 6px solid #f0f0f0;
-  min-height: 90px;
+  background: linear-gradient(180deg, 
+    var(--scrollbar-thumb-color) 0%, 
+    var(--scrollbar-thumb-hover) 100%);
+  border: var(--scrollbar-border-width) solid transparent;
+  border-radius: var(--scrollbar-border-radius);
+  background-clip: padding-box;
+  min-height: var(--scrollbar-min-thumb-height);
   transition: all 0.2s ease;
-  /* Ensure thumb is always interactive */
+  cursor: grab;
   -webkit-tap-highlight-color: transparent;
-  cursor: pointer;
+  touch-action: pan-y;
 }
 
 .settings-content-area::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, var(--scrollbar-color-hover) 0%, #0077a0 100%);
-  border: 6px solid #e0e0e0;
-  box-shadow: 0 3px 10px rgba(0, 178, 227, 0.4);
+  background: linear-gradient(180deg, 
+    var(--scrollbar-thumb-hover) 0%, 
+    var(--scrollbar-thumb-color) 100%);
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
 }
 
 .settings-content-area::-webkit-scrollbar-thumb:active {
-  background: linear-gradient(180deg, #0077a0 0%, #006080 100%);
-  box-shadow: 0 2px 6px rgba(0, 178, 227, 0.6);
+  background: var(--scrollbar-thumb-color);
+  box-shadow: 0 1px 4px rgba(102, 126, 234, 0.6);
   cursor: grabbing;
 }
 
 /* Scrollbar corner */
 .settings-content-area::-webkit-scrollbar-corner {
-  background: #f0f0f0;
+  background: var(--scrollbar-track-color);
+  border: 1px solid var(--scrollbar-border-color);
 }
 
 /* ===================================
@@ -401,34 +534,36 @@ button, a, [role="button"], [onclick] {
    =================================== */
 
 @media (hover: none) and (pointer: coarse) {
-  /* Larger scrollbars on touch devices */
+  /* Touch-friendly scrollbars (100px for maximum compatibility) */
+  *::-webkit-scrollbar {
+    width: var(--scrollbar-width) !important;
+    height: var(--scrollbar-height) !important;
+  }
+  
+  body::-webkit-scrollbar {
+    width: var(--scrollbar-width) !important;
+    height: var(--scrollbar-height) !important;
+  }
+  
   .scrollable-container::-webkit-scrollbar,
   .scrollable-area::-webkit-scrollbar,
   .scrollable-vertical::-webkit-scrollbar,
   .scrollable-horizontal::-webkit-scrollbar,
-  .scrollable-both::-webkit-scrollbar {
-    width: 80px;
-    height: 80px;
-  }
-  
-  .scrollable-container::-webkit-scrollbar-thumb,
-  .scrollable-area::-webkit-scrollbar-thumb,
-  .scrollable-vertical::-webkit-scrollbar-thumb,
-  .scrollable-horizontal::-webkit-scrollbar-thumb,
-  .scrollable-both::-webkit-scrollbar-thumb {
-    min-height: 100px;
-    min-width: 100px;
-    border: 5px solid #f0f0f0;
+  .scrollable-both::-webkit-scrollbar,
+  .custom-scrollbar::-webkit-scrollbar {
+    width: var(--scrollbar-width) !important;
+    height: var(--scrollbar-height) !important;
   }
   
   /* Settings area touch optimizations */
   .settings-content-area::-webkit-scrollbar {
-    width: 80px; /* Slightly larger on touch devices */
+    width: var(--scrollbar-width) !important;
+    height: var(--scrollbar-height) !important;
   }
   
-  .settings-content-area::-webkit-scrollbar-thumb {
-    min-height: 100px; /* Larger minimum size for touch */
-    border: 5px solid #f0f0f0;
+  /* Larger thumb for touch devices */
+  *::-webkit-scrollbar-thumb {
+    min-height: 180px;
   }
   
   /* Ensure all touch targets are large enough */
@@ -462,54 +597,85 @@ button, a, [role="button"], [onclick] {
 }
 
 .ripple:active::after {
-  width: 200px;
-  height: 200px;
+  width: 300px;
+  height: 300px;
+}
+
+/* ===================================
+   FOCUS MANAGEMENT
+   =================================== */
+
+/* Remove default focus outline but add custom focus styles */
+*:focus {
+  outline: none;
+}
+
+/* Custom focus styles for accessibility */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--scrollbar-thumb-color);
+  outline-offset: 2px;
 }
 
 /* ===================================
    UTILITY CLASSES
    =================================== */
 
-/* Prevent text selection when needed */
+/* Prevent text selection */
 .no-select {
-  user-select: none;
   -webkit-user-select: none;
   -moz-user-select: none;
   -ms-user-select: none;
+  user-select: none;
 }
 
-/* Enable text selection */
+/* Allow text selection */
 .allow-select {
-  user-select: text;
   -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+  user-select: text;
 }
 
-/* Loading spinner */
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+/* Smooth scrolling */
+.smooth-scroll {
+  scroll-behavior: smooth;
 }
 
-.spinner {
-  animation: spin 1s linear infinite;
+/* Prevent scrolling */
+.no-scroll {
+  overflow: hidden !important;
 }
 
 /* ===================================
-   ACCESSIBILITY
+   RESPONSIVE ADJUSTMENTS
    =================================== */
 
-/* Focus styles for keyboard navigation */
-:focus-visible {
-  outline: 2px solid var(--scrollbar-color);
-  outline-offset: 2px;
-}
-
-/* Respect user's motion preferences */
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+/* Responsive scrollbar adjustments */
+@media (max-width: 768px) {
+  /* Keep 100px scrollbars on mobile for consistency */
+  *::-webkit-scrollbar {
+    width: var(--scrollbar-width) !important;
+    height: var(--scrollbar-height) !important;
+  }
+  
+  body::-webkit-scrollbar {
+    width: var(--scrollbar-width) !important;
+    height: var(--scrollbar-height) !important;
+  }
+  
+  .scrollable-container::-webkit-scrollbar,
+  .scrollable-area::-webkit-scrollbar,
+  .scrollable-vertical::-webkit-scrollbar,
+  .scrollable-horizontal::-webkit-scrollbar,
+  .scrollable-both::-webkit-scrollbar,
+  .custom-scrollbar::-webkit-scrollbar {
+    width: var(--scrollbar-width) !important;
+    height: var(--scrollbar-height) !important;
   }
 }
+

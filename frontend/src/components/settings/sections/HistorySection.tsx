@@ -3,6 +3,7 @@ import { historyApi, type TestRecord, type HistoryFilters } from '../../../servi
 import { colors } from '../../../lib/colors'
 import { usbService, type USBDevice, type ExportFilters } from '../../../services/usbService'
 import { CHAMBER_COUNT } from '../../../constants/chamberCount'
+import { useScrollable } from '../../../hooks/useScrollable'
 
 export default function HistorySection() {
   const [loading, setLoading] = useState(true)
@@ -23,6 +24,27 @@ export default function HistorySection() {
   const [selectedUSBPath, setSelectedUSBPath] = useState<string | null>(null)
   const [exportingUSB, setExportingUSB] = useState(false)
   const [exportSuccess, setExportSuccess] = useState<string | null>(null)
+
+  // Setup scrollable containers
+  const tableScrollRef = useScrollable({
+    direction: 'horizontal',
+    gestures: {
+      swipeThreshold: 50,
+      swipeTimeout: 300,
+      enableVerticalSwipe: false,
+      enableHorizontalSwipe: true,
+    }
+  })
+
+  const detailDialogScrollRef = useScrollable({
+    direction: 'vertical',
+    gestures: {
+      swipeThreshold: 50,
+      swipeTimeout: 300,
+      enableVerticalSwipe: true,
+      enableHorizontalSwipe: false,
+    }
+  })
 
   useEffect(() => {
     // chamber_count now comes from build-time constant (CHAMBER_COUNT)
@@ -382,13 +404,19 @@ export default function HistorySection() {
         </div>
       ) : (
         <div
-          className="history-section-table"
+          ref={tableScrollRef}
+          className="history-section-table scrollable-horizontal"
           style={{
             backgroundColor: colors.white,
             borderRadius: '8px',
             padding: '20px',
+            paddingRight: '10px',
             border: `1px solid ${colors.border}`,
             overflowX: 'auto',
+            overflowY: 'hidden',
+            minWidth: 0,
+            touchAction: 'pan-x',
+            WebkitOverflowScrolling: 'touch' as any,
           }}
         >
           <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, minWidth: '950px' }}>
@@ -592,16 +620,23 @@ export default function HistorySection() {
           onClick={() => setSelectedTest(null)}
         >
           <div
+            ref={detailDialogScrollRef}
+            className="scrollable-vertical"
             style={{
               backgroundColor: colors.white,
               borderRadius: '12px',
               padding: '32px',
+              paddingRight: '10px',
               maxWidth: '1000px',
               maxHeight: '90vh',
               overflowY: 'auto',
+              overflowX: 'hidden',
               width: '90%',
+              minHeight: 0,
               boxShadow: '0 10px 40px rgba(0, 0, 0, 0.2)',
               border: `2px solid ${colors.border}`,
+              touchAction: 'pan-y',
+              WebkitOverflowScrolling: 'touch' as any,
             }}
             onClick={(e) => e.stopPropagation()}
           >

@@ -546,9 +546,38 @@ export class EtherCATManager implements ValveGPIOController {
         }
       }
       
+      // CRITICAL: Working directory must match wrapper script expectation
+      // The wrapper script changes to project root (PROJECT_ROOT)
+      // We should use projectRoot as working directory to match wrapper behavior
+      const workingDirectory = projectRoot;
+      
+      // Merge with process.env to ensure all environment variables are available
+      // CRITICAL: Match test_ethercat_io_sudo.sh pattern:
+      // 1. Wrapper script sets PYTHONUNBUFFERED=1 for unbuffered output
+      // 2. Wrapper script uses sudo -E to preserve environment
+      // 3. Wrapper script changes to project root before execution
+      // 4. Wrapper script handles venv Python detection
+      const mergedEnv = {
+        ...process.env,
+        ...pythonEnv,
+      };
+      
+      // CRITICAL: Set PYTHONUNBUFFERED=1 to match wrapper script behavior
+      // This ensures Python output is not buffered (important for real-time log messages)
+      // The wrapper script sets this, but we also set it here for consistency
+      // When using wrapper script, it will override, but setting here ensures it's available
+      mergedEnv.PYTHONUNBUFFERED = '1';
+      
       console.log('Starting EtherCAT Python bridge...');
+      console.log(`  Working directory: ${workingDirectory}`);
       if (useSudoWrapper || capabilityWrapperScript) {
         console.log(`  Executable: ${pythonExecutable} (wrapper script)`);
+        if (useSudoWrapper) {
+          console.log(`  → Wrapper pattern: matches test_ethercat_io_sudo.sh`);
+          console.log(`  → Wrapper uses: sudo -E (preserves environment)`);
+          console.log(`  → Wrapper sets: PYTHONUNBUFFERED=1 (unbuffered output)`);
+          console.log(`  → Wrapper changes to: PROJECT_ROOT before execution`);
+        }
       } else {
         console.log(`  Python: ${pythonExecutable}`);
       }
@@ -562,32 +591,34 @@ export class EtherCATManager implements ValveGPIOController {
       console.log(`    LEDs: Green=DO${this.LED_GREEN_PIN}, Red=DO${this.LED_RED_PIN}, Yellow=DO${this.LED_YELLOW_PIN}`);
       console.log(`    Buttons: Start=DI${this.START_BTN_PIN}, Stop=DI${this.STOP_BTN_PIN}`);
       
-      // Spawn Python process
-      // Note: Using sudo wrapper script is most reliable for permissions
-      // Alternative: Set capabilities with: sudo bash scripts/setup_ethercat_permissions.sh
-      // The sudo wrapper uses sudo -E to preserve environment variables
-      // Merge with process.env to ensure all environment variables are available
-      const mergedEnv = {
-        ...process.env,
-        ...pythonEnv,
-      };
-      
       // Log environment info for debugging
       if (capabilityWrapperScript) {
         // Wrapper script sets PYTHONPATH itself, so don't log it here
         console.log('  → Environment: PYTHONPATH will be set by wrapper script');
+        console.log('  → PYTHONUNBUFFERED=1 (set for unbuffered output)');
       } else if (useSudoWrapper && sudoWrapperScript) {
+        // Wrapper script handles environment setup (PYTHONPATH, PYTHONUNBUFFERED)
+        // It uses sudo -E to preserve environment variables
         console.log('  → Environment: PYTHONPATH will be set by wrapper script');
+        console.log('  → Environment: PYTHONUNBUFFERED will be set by wrapper script');
+        console.log('  → Wrapper uses sudo -E to preserve environment');
       } else if (pythonEnv.PYTHONPATH) {
         console.log(`  → PYTHONPATH: ${pythonEnv.PYTHONPATH}`);
+        console.log(`  → PYTHONUNBUFFERED: ${mergedEnv.PYTHONUNBUFFERED || 'not set'}`);
       }
+      
+      // Spawn Python process
+      // Note: Using sudo wrapper script is most reliable for permissions
+      // Alternative: Set capabilities with: sudo bash scripts/setup_ethercat_permissions.sh
+      // The sudo wrapper uses sudo -E to preserve environment variables
       
       this.pythonProcess = spawn(pythonExecutable, pythonArgs, {
         stdio: ['pipe', 'pipe', 'pipe'],
-        cwd: process.cwd(),
+        cwd: workingDirectory, // Use project root to match wrapper script behavior
         env: mergedEnv,
         // Allow the process to request sudo password if needed (for interactive use)
         // In production, configure passwordless sudo for this specific command
+        // The wrapper script uses exec with sudo -E, which preserves environment
       });
       
       // Handle stdout (JSON responses)
@@ -632,9 +663,9 @@ export class EtherCATManager implements ValveGPIOController {
       
       // Wait for initialization - direct execution (retry only on actual errors)
       // CRITICAL: Send init command immediately - only retry if there's an actual error
-      // Reduced retries and delays for faster initialization
-      const maxInitRetries = 3; // Reduced from 5 to 3
-      const initRetryDelay = 2000; // Reduced from 5s to 2s
+      // Enhanced retry logic with progressive delays for different error types
+      const maxInitRetries = 3; // Keep at 3 for reasonable startup time
+      const initRetryDelay = 2000; // Base delay (carrier errors use progressive delays)
       let initResult: any = null;
       let lastError: Error | null = null;
       
@@ -670,11 +701,13 @@ export class EtherCATManager implements ValveGPIOController {
               await new Promise(resolve => setTimeout(resolve, 1000));
               
               // Restart the Python bridge process
+              // CRITICAL: Use same environment and working directory as initial spawn
+              // This matches the wrapper script pattern and ensures consistency
               console.log('🔄 Restarting EtherCAT Python bridge process...');
               this.pythonProcess = spawn(pythonExecutable, pythonArgs, {
                 stdio: ['pipe', 'pipe', 'pipe'],
-                cwd: process.cwd(),
-                env: mergedEnv,
+                cwd: workingDirectory, // Use project root to match wrapper script behavior
+                env: mergedEnv, // Use same environment with PYTHONUNBUFFERED=1
               });
               
               // Re-setup event handlers for new process
@@ -745,32 +778,128 @@ export class EtherCATManager implements ValveGPIOController {
           const errorMsg = initResult?.error || 'Unknown error';
           lastError = new Error(errorMsg);
           
-          // Check if error is retryable (interface/device not ready vs permanent error)
-          const isRetryableError = errorMsg.toLowerCase().includes('failed to open') ||
-                                   errorMsg.toLowerCase().includes('could not open') ||
-                                   errorMsg.toLowerCase().includes('device not') ||
-                                   errorMsg.toLowerCase().includes('not ready');
+          // CRITICAL: Enhanced error categorization for better retry logic
+          const errorLower = errorMsg.toLowerCase();
+          const isCarrierError = errorLower.includes('no carrier') || 
+                                 errorLower.includes('no-carrier') ||
+                                 errorLower.includes('carrier signal');
+          const isPermissionError = errorLower.includes('permission') ||
+                                    errorLower.includes('cap_net_raw') ||
+                                    errorLower.includes('could not open') ||
+                                    errorLower.includes('failed to open ethercat interface');
+          const isDeviceNotFound = errorLower.includes('device') && 
+                                   (errorLower.includes('not found') || errorLower.includes('not available'));
+          const isInterfaceError = errorLower.includes('interface') && 
+                                   (errorLower.includes('does not exist') || errorLower.includes('not ready'));
+          const isRetryableError = isCarrierError || 
+                                   isPermissionError ||
+                                   isDeviceNotFound ||
+                                   isInterfaceError ||
+                                   errorLower.includes('failed to open') ||
+                                   errorLower.includes('not ready') ||
+                                   errorLower.includes('device not');
+          
+          // Carrier errors need longer retry delays (device might need time to power up or stabilize)
+          // Permission errors are typically permanent but might be retryable if capabilities are set during retry
+          // Device/interface errors might be temporary boot-time issues
+          const isCarrierRetryable = isCarrierError && attempt < maxInitRetries;
+          const isOtherRetryable = !isCarrierError && isRetryableError && attempt < maxInitRetries;
           
           if (!isRetryableError || attempt === maxInitRetries) {
-            // Non-retryable error or last attempt - throw error
+            // Non-retryable error or last attempt - throw error with enhanced context
+            if (isCarrierError) {
+              const enhancedError = new Error(
+                `${errorMsg}\n\n` +
+                `EtherCAT initialization failed: No carrier signal detected after ${maxInitRetries} attempts.\n` +
+                `This usually indicates:\n` +
+                `  1. EtherCAT device is not physically connected to ${this.interfaceName}\n` +
+                `  2. EtherCAT device is not powered on\n` +
+                `  3. Cable is damaged or not properly connected\n` +
+                `  4. Interface ${this.interfaceName} is not configured correctly\n\n` +
+                `The application will continue to run in degraded mode without hardware control.\n` +
+                `To recover: Connect and power on the EtherCAT device, then restart the application.`
+              );
+              throw enhancedError;
+            }
             throw lastError;
           }
           
-          console.log(`⚠️  Initialization attempt ${attempt} failed (retryable): ${errorMsg.substring(0, 100)}...`);
-          console.log(`   Will retry (${maxInitRetries - attempt} attempts remaining)`);
+          // Determine retry delay based on error type
+          let retryDelay = initRetryDelay;
+          if (isCarrierError) {
+            // Progressive delay for carrier errors: 2s, 5s, 10s (gives device time to stabilize)
+            const carrierDelays = [2000, 5000, 10000];
+            retryDelay = carrierDelays[Math.min(attempt - 1, carrierDelays.length - 1)];
+            console.log(`⚠️  Initialization attempt ${attempt} failed (carrier signal issue): ${errorMsg.substring(0, 150)}...`);
+            console.log(`   Carrier errors may indicate device is still powering up or not connected`);
+            console.log(`   Will retry in ${retryDelay/1000}s (${maxInitRetries - attempt} attempts remaining)`);
+          } else if (isPermissionError) {
+            console.log(`⚠️  Initialization attempt ${attempt} failed (permission issue): ${errorMsg.substring(0, 150)}...`);
+            console.log(`   Will retry in ${retryDelay/1000}s (${maxInitRetries - attempt} attempts remaining)`);
+            console.log(`   Note: If this persists, run: sudo bash scripts/setup_ethercat_permissions.sh`);
+          } else {
+            console.log(`⚠️  Initialization attempt ${attempt} failed (retryable): ${errorMsg.substring(0, 150)}...`);
+            console.log(`   Will retry in ${retryDelay/1000}s (${maxInitRetries - attempt} attempts remaining)`);
+          }
+          
+          // Wait before retrying (only if not last attempt)
+          if (attempt < maxInitRetries) {
+            await new Promise(resolve => setTimeout(resolve, retryDelay));
+            
+            // Before retrying carrier errors, optionally check if carrier signal is now available
+            if (isCarrierError) {
+              try {
+                const carrierPath = `/sys/class/net/${this.interfaceName}/carrier`;
+                if (fs.existsSync(carrierPath)) {
+                  const carrierStatus = fs.readFileSync(carrierPath, 'utf-8').trim();
+                  if (carrierStatus === "1") {
+                    console.log(`✓ Carrier signal detected on ${this.interfaceName} - proceeding with retry`);
+                  } else {
+                    console.log(`⚠️  Still no carrier signal on ${this.interfaceName} - will retry anyway`);
+                  }
+                }
+              } catch (e) {
+                // Ignore carrier check errors - proceed with retry
+              }
+            }
+          }
           
         } catch (error: any) {
           lastError = error;
           
-          // If this is the last attempt, throw the error
+          const errorMsg = error.message || String(error);
+          const errorLower = errorMsg.toLowerCase();
+          const isCarrierError = errorLower.includes('no carrier') || 
+                                 errorLower.includes('no-carrier') ||
+                                 errorLower.includes('carrier signal');
+          
+          // If this is the last attempt, throw enhanced error
           if (attempt === maxInitRetries) {
+            if (isCarrierError) {
+              const enhancedError = new Error(
+                `${errorMsg}\n\n` +
+                `EtherCAT initialization failed: No carrier signal detected after ${maxInitRetries} attempts.\n` +
+                `This usually indicates:\n` +
+                `  1. EtherCAT device is not physically connected to ${this.interfaceName}\n` +
+                `  2. EtherCAT device is not powered on\n` +
+                `  3. Cable is damaged or not properly connected\n` +
+                `  4. Interface ${this.interfaceName} is not configured correctly\n\n` +
+                `The application will continue to run in degraded mode without hardware control.\n` +
+                `To recover: Connect and power on the EtherCAT device, then restart the application.`
+              );
+              throw enhancedError;
+            }
             throw error;
           }
           
-          // Otherwise, log and continue to next retry
-          const errorMsg = error.message || String(error);
-          console.log(`⚠️  Initialization attempt ${attempt} failed: ${errorMsg.substring(0, 100)}...`);
+          // For non-last attempts, log the error and let the loop continue
+          // The retry delay and logging is already handled in the main error handling block above
+          // This catch block only handles exceptions thrown during sendCommand or other operations
+          console.log(`⚠️  Initialization attempt ${attempt} failed (exception): ${errorMsg.substring(0, 150)}...`);
           console.log(`   Will retry in ${initRetryDelay/1000}s (${maxInitRetries - attempt} attempts remaining)`);
+          
+          // Wait before retrying (use base delay for exceptions, carrier-specific delays are handled in main error path)
+          await new Promise(resolve => setTimeout(resolve, initRetryDelay));
         }
       }
       
@@ -866,16 +995,25 @@ export class EtherCATManager implements ValveGPIOController {
       console.log(`   → I/O mode: Command output and receive inputs only (no state verification)`);
     } catch (error: any) {
       console.error('Failed to initialize EtherCAT manager:', error);
+      console.error('   → Error details:', error?.message || String(error));
+      
       // Store error state for error reporting and retry
-      this.initializationError = error;
+      // CRITICAL: Store the full error object so error message is preserved
+      this.initializationError = error instanceof Error ? error : new Error(String(error));
       this.lastError = error?.message || String(error);
       this.isInitialized = false;
       this.connectionHealthy = false;
       
+      // Clean up Python process if it exists
       if (this.pythonProcess) {
-        this.pythonProcess.kill();
+        try {
+          this.pythonProcess.kill();
+        } catch (killError) {
+          console.warn('Error killing Python process:', killError);
+        }
         this.pythonProcess = null;
       }
+      
       throw error;
     }
   }

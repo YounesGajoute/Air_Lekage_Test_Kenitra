@@ -98,12 +98,13 @@ export class PrinterManager {
   private async triggerUdevForPrinterDevices(): Promise<void> {
     try {
       // Trigger udev to process usbmisc devices (where USB printers appear)
-      await execAsync('udevadm trigger --subsystem-match=usbmisc --action=add', { timeout: 2000 });
+      // Redirect stderr to suppress permission denied messages (expected when not running as root)
+      await execAsync('udevadm trigger --subsystem-match=usbmisc --action=add 2>/dev/null', { timeout: 2000 });
       console.log('PrinterManager: Triggered udev for printer device creation');
     } catch (error: any) {
-      // Ignore errors - udev trigger may fail if not run as root, but that's okay
+      // Ignore errors silently - udev trigger may fail if not run as root, but that's okay
       // Devices will still be created automatically by udev when printer connects
-      console.debug(`PrinterManager: Could not trigger udev (non-fatal): ${error?.message || error}`);
+      // Don't log this error as it's expected behavior
     }
   }
 
@@ -147,6 +148,57 @@ export class PrinterManager {
       console.debug(`PrinterManager: Error running device fix script: ${error?.message || error}`);
       return false;
     }
+  }
+
+  /**
+   * Wait for device to become ready with exponential backoff
+   * USB printers need 1-5 seconds for proper enumeration
+   * CRITICAL: This method will wait up to 15 seconds with aggressive retries to eliminate ENXIO errors
+   */
+  private async waitForDeviceReady(devicePath: string, maxWaitMs: number = 15000): Promise<boolean> {
+    const startTime = Date.now();
+    let lastError: any = null;
+    let attemptCount = 0;
+    
+    console.log(`PrinterManager: Waiting up to ${maxWaitMs}ms for device ${devicePath} to become ready...`);
+    
+    while (Date.now() - startTime < maxWaitMs) {
+      attemptCount++;
+      try {
+        // Try to open device in read-write mode
+        const testFd = await fs.promises.open(devicePath, 'r+');
+        await testFd.close();
+        const elapsedMs = Date.now() - startTime;
+        console.log(`PrinterManager: ✅ Device ${devicePath} is ready after ${elapsedMs}ms (${attemptCount} attempts)`);
+        return true;
+      } catch (error: any) {
+        lastError = error;
+        
+        if (error?.code === 'ENXIO') {
+          // Device not ready yet, use exponential backoff: 500ms, 1000ms, 1500ms, 2000ms
+          const baseDelay = 500;
+          const exponentialMultiplier = Math.min(Math.pow(1.5, attemptCount - 1), 4); // Exponential growth, cap at 4x
+          const retryDelay = Math.min(Math.round(baseDelay * exponentialMultiplier), 2000); // Cap at 2 seconds per retry
+          
+          const elapsedMs = Date.now() - startTime;
+          const remainingMs = maxWaitMs - elapsedMs;
+          
+          if (remainingMs > 0) {
+            const actualDelay = Math.min(retryDelay, remainingMs);
+            console.log(`PrinterManager: Device ${devicePath} not ready yet (ENXIO), attempt ${attemptCount}, waiting ${actualDelay}ms... (elapsed: ${elapsedMs}ms/${maxWaitMs}ms)`);
+            await new Promise((resolve) => setTimeout(resolve, actualDelay));
+            continue;
+          }
+        } else {
+          // Different error (permissions, etc.), exit immediately
+          throw error;
+        }
+      }
+    }
+    
+    console.warn(`PrinterManager: ⚠️ Device ${devicePath} did not become ready within ${maxWaitMs}ms after ${attemptCount} attempts`);
+    console.warn(`PrinterManager: Last error: ${lastError?.code || lastError?.message}`);
+    return false;
   }
 
   /**
@@ -274,11 +326,12 @@ export class PrinterManager {
             console.log(`PrinterManager: Removed bad file ${candidate}, triggering udev to recreate...`);
             // Trigger udev to recreate device node
             try {
-              await execAsync('udevadm trigger --subsystem-match=usbmisc --action=add', { timeout: 2000 });
+              // Redirect stderr to suppress permission denied messages (expected when not running as root)
+              await execAsync('udevadm trigger --subsystem-match=usbmisc --action=add 2>/dev/null', { timeout: 2000 });
               // Wait a moment for udev to create the device (async sleep)
               await new Promise(resolve => setTimeout(resolve, 500));
             } catch {
-              // udev trigger failed (may need sudo), continue anyway
+              // udev trigger failed (may need sudo), continue anyway - silently ignore
             }
           } catch {
             // Failed to remove file (may need sudo), continue anyway
@@ -319,22 +372,41 @@ export class PrinterManager {
         console.log(`PrinterManager: Found ${lpDevices.length} printer device(s) in sysfs: ${lpDevices.join(', ')}`);
         
         // Check if any device nodes actually exist
+        // CRITICAL FIX: Handle ENXIO gracefully - device exists but may not be ready yet
         let anyDeviceNodesExist = false;
         for (const deviceName of lpDevices) {
           const devNode = `/dev/${deviceName}`;
           const usbSymlink = `/dev/usb/${deviceName}`;
           
+          // Check /dev/lp* device node
           try {
             await fs.promises.access(devNode);
             anyDeviceNodesExist = true;
+            console.log(`PrinterManager: Found device node: ${devNode}`);
             break;
-          } catch {}
+          } catch (accessError: any) {
+            if (accessError?.code === 'ENXIO') {
+              // Device exists but not ready - still count it as existing
+              anyDeviceNodesExist = true;
+              console.log(`PrinterManager: Device node ${devNode} exists but not ready (ENXIO) - will wait for it`);
+              break;
+            }
+          }
           
+          // Check /dev/usb/lp* symlink
           try {
             await fs.promises.access(usbSymlink);
             anyDeviceNodesExist = true;
+            console.log(`PrinterManager: Found device symlink: ${usbSymlink}`);
             break;
-          } catch {}
+          } catch (accessError: any) {
+            if (accessError?.code === 'ENXIO') {
+              // Device exists but not ready - still count it as existing
+              anyDeviceNodesExist = true;
+              console.log(`PrinterManager: Device symlink ${usbSymlink} exists but not ready (ENXIO) - will wait for it`);
+              break;
+            }
+          }
         }
         
         // If printer is in sysfs but no device nodes exist, run fix script
@@ -346,11 +418,14 @@ export class PrinterManager {
           const fixSuccess = await this.runPrinterDeviceFix();
           if (fixSuccess) {
             console.log('PrinterManager: ✅ Device fix completed, waiting for nodes to appear...');
-            // Wait for device nodes to be created
-            await new Promise(resolve => setTimeout(resolve, 1000));
+            // CRITICAL FIX: Wait longer for device nodes to be created after fix script
+            // USB devices may need 2-3 seconds to initialize after fix script runs
+            await new Promise(resolve => setTimeout(resolve, 3000));
           } else {
             console.warn('PrinterManager: ⚠️ Device fix failed or script not available');
             console.warn('PrinterManager: Manual fix: sudo /home/bot/Air_Leakage_Test/scripts/fix-printer-device.sh');
+            // Even if fix script fails, wait a bit - device nodes might appear anyway
+            await new Promise(resolve => setTimeout(resolve, 2000));
           }
         }
         
@@ -412,8 +487,32 @@ export class PrinterManager {
               
               for (const candidate of candidates) {
                 try {
-                  // Check if device exists and is accessible
-                  await fs.promises.access(candidate.path);
+                  // CRITICAL FIX: Wait for device to be ready if it exists but returns ENXIO
+                  // This prevents skipping devices that exist but aren't ready yet
+                  let deviceAccessible = false;
+                  try {
+                    await fs.promises.access(candidate.path);
+                    deviceAccessible = true;
+                  } catch (accessError: any) {
+                    if (accessError?.code === 'ENXIO') {
+                      // Device exists but not ready yet - wait for it
+                      console.log(`PrinterManager: Device ${candidate.path} exists but not ready (ENXIO), waiting...`);
+                      const ready = await this.waitForDeviceReady(candidate.path, 5000);
+                      if (ready) {
+                        deviceAccessible = true;
+                      } else {
+                        console.log(`PrinterManager: Device ${candidate.path} not ready after waiting, skipping...`);
+                        continue;
+                      }
+                    } else {
+                      // Different error (doesn't exist, permissions, etc.) - skip
+                      continue;
+                    }
+                  }
+                  
+                  if (!deviceAccessible) {
+                    continue;
+                  }
                   
                   // If it's a symlink, resolve it first
                   let actualPath = candidate.path;
@@ -455,8 +554,9 @@ export class PrinterManager {
                       break; // Found valid device, don't check lower priority candidates
                     }
                   }
-                } catch {
+                } catch (error: any) {
                   // Device doesn't exist or not accessible - try next candidate
+                  console.debug(`PrinterManager: Error checking candidate ${candidate.path}: ${error?.code || error?.message || error}`);
                   continue;
                 }
               }
@@ -733,23 +833,17 @@ export class PrinterManager {
         // This helps catch ENXIO issues early during initialization
         let deviceReady = false;
         try {
-          // Try a quick test open to verify device is actually accessible
-          const testFd = await Promise.race([
-            fs.promises.open(devicePath, 'r+'),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 1000))
-          ]) as any;
-          await testFd.close();
-          deviceReady = true;
-          console.log(`PrinterManager: Device ${devicePath} verified ready (test open successful)`);
-        } catch (testError: any) {
-          // Test open failed - device might still work, but log warning
-          if (testError?.code === 'ENXIO') {
-            console.warn(`PrinterManager: ⚠️ Device ${devicePath} test open failed with ENXIO - device may need time to initialize`);
-            console.warn(`PrinterManager: Will attempt to use device anyway - it may become ready during printing`);
-          } else if (testError?.message !== 'Timeout') {
-            console.debug(`PrinterManager: Device ${devicePath} test open failed: ${testError?.code || testError?.message} - will attempt to use anyway`);
+          // CRITICAL FIX: Wait for USB device to fully initialize before testing
+          // USB printer enumeration typically takes 1-5 seconds, but we wait up to 15 seconds
+          console.log(`PrinterManager: Waiting for USB device to fully initialize...`);
+          deviceReady = await this.waitForDeviceReady(devicePath, 15000);
+          
+          if (!deviceReady) {
+            console.warn(`PrinterManager: Device ${devicePath} not ready after 15s wait - will retry during first print operation`);
           }
-          // Continue anyway - device might become ready during actual printing
+        } catch (error: any) {
+          // Non-ENXIO error during readiness check
+          console.warn(`PrinterManager: Error waiting for device: ${error?.message || error}`);
           deviceReady = false;
         }
         
@@ -1046,7 +1140,7 @@ Duration: ${result.duration || 'N/A'} s
   }
 
   private async writeToDirectPrinter(text: string, attempt = 0): Promise<boolean> {
-    const maxAttempts = 4;
+    const maxAttempts = 6; // CRITICAL FIX: Increased from 4 to 6 to eliminate ENXIO errors
     console.log(`PrinterManager.writeToDirectPrinter() - attempt ${attempt + 1}/${maxAttempts}, device: ${this.portPath}`);
     
     // Extract device name from path (e.g., /dev/lp0 or /dev/usb/lp0 -> lp0)
@@ -1074,16 +1168,27 @@ Duration: ${result.duration || 'N/A'} s
       const payload = Buffer.from(text, 'utf8');
       console.log(`PrinterManager: Preparing to write ${payload.length} bytes to ${this.portPath}`);
       
-      // Wait on first attempt to allow device to stabilize
+      // CRITICAL FIX: Always wait for device readiness before attempting to write
+      // This eliminates ENXIO errors by ensuring device is fully ready
       if (attempt === 0) {
-        console.log(`PrinterManager: Waiting 500ms for device to stabilize before first write attempt...`);
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        console.log(`PrinterManager: Ensuring device is ready before first write attempt...`);
+        const deviceReady = await this.waitForDeviceReady(this.portPath, 10000);
+        if (!deviceReady) {
+          console.warn(`PrinterManager: Device readiness check failed, but continuing with write attempt...`);
+        }
+      } else {
+        // On retry attempts, still wait but with shorter timeout
+        console.log(`PrinterManager: Waiting for device to be ready before retry attempt ${attempt + 1}...`);
+        const deviceReady = await this.waitForDeviceReady(this.portPath, 5000);
+        if (!deviceReady) {
+          console.warn(`PrinterManager: Device readiness check failed on retry, but continuing...`);
+        }
       }
       
       // Open device in r+ mode (read-write) - this is the correct method for USB printers
       let fd;
       let openAttempts = 0;
-      const maxOpenAttempts = 3;
+      const maxOpenAttempts = 5; // CRITICAL FIX: Increased from 3 to 5 for more retries
       
       while (openAttempts < maxOpenAttempts) {
         try {
@@ -1094,9 +1199,20 @@ Duration: ${result.duration || 'N/A'} s
           openAttempts++;
           
           if ((openError?.code === 'ENXIO' || openError?.code === 'EBUSY') && openAttempts < maxOpenAttempts) {
-            const retryDelay = 300 * openAttempts;
-            console.log(`PrinterManager: Device ${this.portPath} not ready (${openError?.code}), waiting ${retryDelay}ms before retry ${openAttempts}/${maxOpenAttempts}...`);
-            await new Promise((resolve) => setTimeout(resolve, retryDelay));
+            // CRITICAL FIX: Use exponential backoff with longer delays to eliminate ENXIO
+            // USB devices may need up to 3-5 seconds to become ready
+            const retryDelay = Math.round(1000 * Math.pow(1.5, openAttempts - 1)); // 1000ms, 1500ms, 2250ms, 3375ms, 5062ms
+            const cappedDelay = Math.min(retryDelay, 3000); // Cap at 3 seconds per retry
+            console.log(`PrinterManager: Device ${this.portPath} not ready (${openError?.code}), waiting ${cappedDelay}ms before retry ${openAttempts}/${maxOpenAttempts}...`);
+            await new Promise((resolve) => setTimeout(resolve, cappedDelay));
+            
+            // CRITICAL FIX: After waiting, check device readiness again before retry
+            if (openError?.code === 'ENXIO') {
+              console.log(`PrinterManager: Checking device readiness after ENXIO retry delay...`);
+              await this.waitForDeviceReady(this.portPath, 3000).catch(() => {
+                // Ignore readiness check failures, continue with open attempt
+              });
+            }
             continue;
           }
           
@@ -1124,37 +1240,51 @@ Duration: ${result.duration || 'N/A'} s
       
       // Handle ENXIO (No such device or address) - device file exists but hardware not available
       if (error?.code === 'ENXIO') {
-        console.warn(`PrinterManager: ENXIO error - device file exists but hardware not available`);
+        console.warn(`PrinterManager: ENXIO error on attempt ${attempt + 1}/${maxAttempts} - device file exists but hardware not available`);
         
         // Check if device still exists in sysfs
         let deviceStillExists = false;
         try {
           await fs.promises.access(sysDevicePath);
           deviceStillExists = true;
-          console.log(`PrinterManager: Device ${deviceName} still exists in sysfs, may be temporarily busy`);
+          console.log(`PrinterManager: Device ${deviceName} still exists in sysfs, waiting for it to become ready...`);
         } catch {
           console.warn(`PrinterManager: Device ${deviceName} no longer exists in sysfs - hardware disconnected`);
           throw new Error(`Device ${this.portPath} hardware disconnected - please reconnect the printer.`);
         }
         
-        // If device still exists, reload usblp module to reset device (this is the correct method)
-        if (deviceStillExists && attempt >= 2 && attempt < maxAttempts - 1) {
-          try {
-            console.log(`PrinterManager: Attempting to reload usblp module to reset device...`);
-            await execAsync('sudo modprobe -r usblp', { timeout: 3000 }).catch(() => {});
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            await execAsync('sudo modprobe usblp', { timeout: 3000 }).catch(() => {});
-            await new Promise((resolve) => setTimeout(resolve, 2000));
-            console.log(`PrinterManager: usblp module reloaded`);
-          } catch (modprobeError) {
-            console.debug(`PrinterManager: Could not reload usblp module: ${modprobeError}`);
+        // CRITICAL FIX: If device still exists, wait longer for it to become ready
+        if (deviceStillExists && attempt < maxAttempts - 1) {
+          // Use exponential backoff: 2s, 3s, 4s, 5s, 6s
+          const retryDelay = Math.min(2000 + (attempt * 1000), 6000);
+          console.log(`PrinterManager: Waiting ${retryDelay}ms for device to become ready before retry ${attempt + 1}/${maxAttempts - 1}...`);
+          await new Promise((resolve) => setTimeout(resolve, retryDelay));
+          
+          // CRITICAL FIX: After waiting, explicitly check device readiness
+          console.log(`PrinterManager: Checking device readiness after ENXIO retry delay...`);
+          const deviceReady = await this.waitForDeviceReady(this.portPath, 8000);
+          if (!deviceReady) {
+            console.warn(`PrinterManager: Device still not ready after extended wait, but continuing with retry...`);
           }
-        }
-        
-        if (attempt < maxAttempts - 1) {
-          const delay = Math.min(1000 * (attempt + 1), 3000);
-          console.log(`PrinterManager: Retrying after ${delay}ms (ENXIO - device may need time to become ready)...`);
-          await new Promise((resolve) => setTimeout(resolve, delay));
+          
+          // If device still exists and we're on attempt 3+, try reloading usblp module
+          if (attempt >= 3 && attempt < maxAttempts - 1) {
+            try {
+              console.log(`PrinterManager: Attempting to reload usblp module to reset device...`);
+              await execAsync('sudo modprobe -r usblp', { timeout: 3000 }).catch(() => {});
+              await new Promise((resolve) => setTimeout(resolve, 1500));
+              await execAsync('sudo modprobe usblp', { timeout: 3000 }).catch(() => {});
+              await new Promise((resolve) => setTimeout(resolve, 3000)); // Wait longer after reload
+              console.log(`PrinterManager: usblp module reloaded, waiting for device to reinitialize...`);
+              
+              // Wait for device after module reload
+              await this.waitForDeviceReady(this.portPath, 10000);
+            } catch (modprobeError) {
+              console.debug(`PrinterManager: Could not reload usblp module: ${modprobeError}`);
+            }
+          }
+          
+          // Retry the write operation
           return this.writeToDirectPrinter(text, attempt + 1);
         } else {
           throw new Error(`Device ${this.portPath} not accessible (ENXIO) after ${maxAttempts} attempts - printer hardware may not be ready or connected. Please check printer connection and try again.`);

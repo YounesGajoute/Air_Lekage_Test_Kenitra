@@ -19,7 +19,6 @@ UDEV_RULES=(
     "99-arduino-uart.rules"
     "99-usb-printer-permissions.rules"
     "99-usb-storage-systemd.rules"
-    "99-usb-air-leakage-test.rules"
     "99-framebuffer-permissions.rules"
 )
 

@@ -28,6 +28,8 @@ export function DialogContent({ children, style, ...props }: React.HTMLAttribute
         }}
       />
       <DialogPrimitive.Content
+        onInteractOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
         style={{
           position: 'fixed',
           top: '50%',

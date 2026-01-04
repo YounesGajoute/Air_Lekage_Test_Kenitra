@@ -4,6 +4,7 @@ import { calibrationApi, type CalibrationHistoryEntry } from '../../services/cal
 import { CHAMBER_COUNT } from '../../constants/chamberCount'
 import { colors } from '../../lib/colors'
 import { NumericKeypad } from '../ui/NumericKeypad'
+import { useScrollable } from '../../hooks/useScrollable'
 
 export default function CalibrationView() {
   const { t } = useTranslation()
@@ -371,6 +372,17 @@ export default function CalibrationView() {
   const chamberCount = getChamberCount()
   const currentOffset = getCurrentOffset()
 
+  // Setup scrollable container with gesture support
+  const calibrationScrollRef = useScrollable({
+    direction: 'vertical',
+    gestures: {
+      swipeThreshold: 50,
+      swipeTimeout: 300,
+      enableVerticalSwipe: true,
+      enableHorizontalSwipe: false,
+    }
+  })
+
   // Show loading state
   if (loading && chamberOffsets.length === 0) {
     return (
@@ -436,8 +448,9 @@ export default function CalibrationView() {
       </div>
 
       <div 
+        ref={calibrationScrollRef}
         className="scrollable-vertical"
-        style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', paddingRight: '25px', touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' as any }}
+        style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minHeight: 0, paddingRight: '10px', touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' as any }}
       >
         {/* Feedback Messages */}
         {error && (

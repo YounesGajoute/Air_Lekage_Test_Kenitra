@@ -95,11 +95,6 @@ export default function ArchiveProgressModal({ isOpen, onClose, onProgress }: Ar
         justifyContent: 'center',
         zIndex: 10000,
       }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget && isComplete) {
-          onClose()
-        }
-      }}
     >
       <div
         style={{

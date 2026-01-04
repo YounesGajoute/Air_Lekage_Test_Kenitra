@@ -8,6 +8,19 @@ type ErrorVariant = 'error' | 'warning' | 'info' | 'success' | 'neutral'
 type ErrorSize = 'small' | 'medium' | 'large'
 type AnimationStyle = 'pulse' | 'bounce' | 'glow' | 'subtle' | 'none'
 
+/**
+ * Standardized error details structure
+ * Component props maintain backward compatibility by accepting individual props
+ */
+interface ErrorDetails {
+  code?: string
+  title?: string
+  message: string
+  severity?: 'error' | 'warning' | 'info'
+  source?: string // e.g., 'HardwareService', 'PressureSensor', 'TestManager'
+  timestamp?: number
+}
+
 interface ErrorHighlightProps {
   message?: string
   title?: string
@@ -282,9 +295,9 @@ export const ErrorHighlight = memo(forwardRef<HTMLDivElement, ErrorHighlightProp
 }, ref) => {
   const [isVisible, setIsVisible] = useState(true)
   const [isFocused, setIsFocused] = useState(false)
-  const autoDismissTimerRef = useRef<NodeJS.Timeout | null>(null)
   const previousMessageRef = useRef<string | undefined>(undefined)
   const previousTitleRef = useRef<string | undefined>(undefined)
+  const previousErrorCodeRef = useRef<string | undefined>(undefined)
 
   // Memoize tokens
   const palette = useMemo(() => VARIANT_TOKENS[variant], [variant])
@@ -294,100 +307,52 @@ export const ErrorHighlight = memo(forwardRef<HTMLDivElement, ErrorHighlightProp
   // Parse padding value for calculations
   const paddingValue = useMemo(() => parseFloat(sizeTokens.padding), [sizeTokens.padding])
 
-  // Process message - clean up common prefixes and UART-specific patterns
+  // Process message - clean up common prefixes, stack traces, and console artifacts
   const cleanMessage = useMemo(() => {
     if (!message) return undefined
     
-    // Remove stack traces first (lines starting with "    at" or "at ")
-    let cleaned = message
-      .split('\n')
-      .filter(line => {
-        const trimmed = line.trim()
-        return !trimmed.startsWith('at ') && 
-               !trimmed.match(/^\s+at\s+/) &&
-               !trimmed.match(/^at\s+\S+.*\(/) &&
-               !trimmed.match(/^\s*\{.*code:/) // Remove error objects like "{ code: '...' }"
-      })
-      .join('\n')
-    
-    cleaned = cleaned
-      // Basic error prefixes
-      .replace(/^error:\s*/i, '')
-      .replace(/^\[error\]\s*/i, '')
-      .replace(/^error\s+/i, '')
-      
-      // Test phase errors
-      .replace(/^\[FILLING\s+ERROR\]\s*/i, '')
-      .replace(/^\[REGULATING\s+ERROR\]\s*/i, '')
-      .replace(/^\[REGULATING\s+PHASE\s+ERROR\]\s*/i, '')
-      .replace(/^\[STABILIZING\s+ERROR\]\s*/i, '')
-      .replace(/^\[TESTING\s+ERROR\]\s*/i, '')
-      .replace(/^\[EMPTYING\s+ERROR\]\s*/i, '')
-      .replace(/^\[(\w+)\s+PHASE\s+ERROR\]\s*/i, '') // Generic [PHASE ERROR]
-      .replace(/^\[(\w+)\s+ERROR\]\s*/i, '') // Generic [PHASE ERROR]
-      
-      // Database errors
-      .replace(/^\[DatabaseManager\]\s*/i, '')
-      .replace(/^\[Database\]\s*/i, '')
-      .replace(/^\[Database\s+Manager\]\s*/i, '')
-      .replace(/^SqliteError:\s*/i, '')
-      .replace(/^SQLiteError:\s*/i, '')
-      .replace(/^DatabaseError:\s*/i, '')
-      .replace(/^(\w+)Error:\s*/i, '') // Generic ErrorType:
-      
-      // Function/context prefixes
-      .replace(/^\[startTest\]\s*/i, '')
-      .replace(/^\[saveError\]\s*/i, '')
-      .replace(/^\[saveResults\]\s*/i, '')
-      .replace(/^\[(\w+)\](\s+Failed\s+to)?\s*/i, '') // Generic [Function] or [Function] Failed to
-      
-      // Action prefixes (remove "Failed to ...:" prefixes)
-      .replace(/^Failed\s+to\s+cleanup\s+old\s+errors:\s*/i, '')
-      .replace(/^Failed\s+to\s+create\s+test\s+run\s+placeholder:\s*/i, '')
-      .replace(/^Failed\s+to\s+\w+:\s*/i, '') // Generic "Failed to action:"
-      
-      // Communication with the IO module specific patterns
-      .replace(/^communication\s+with\s+the\s+io\s+module\s+/i, '')
-      .replace(/^communication\s+.*io\s+module\s+/i, '')
-      .replace(/^io\s+module\s+/i, '')
-      .replace(/^serial\s+port\s+/i, '')
-      .replace(/^connection\s+(error|lost|failed):\s*/i, '')
-      .replace(/^protocol\s+error:\s*/i, '')
-      .replace(/^command\s+timeout:\s*/i, '')
-      .replace(/^state\s+(desync|mismatch):\s*/i, '')
-      .replace(/^buffer\s+overflow:\s*/i, '')
-      .replace(/^sequence\s+collision:\s*/i, '')
-      .replace(/^input\s+validation\s+error:\s*/i, '')
-      .replace(/^reconnection\s+failed:\s*/i, '')
-      .replace(/^parse\s+error:\s*/i, '')
-      
-      // Remove trailing error object notation
-      .replace(/\s*\{\s*code:\s*'[^']+'\s*\}\s*$/i, '')
-      .replace(/\s*code:\s*'[^']+'\s*$/i, '')
-      
+    return message
+      // Remove common error prefixes
+      .replace(/^(Error|ERROR|Warning|WARNING|Info|INFO):\s*/i, '')
+      // Remove stack traces (lines starting with "at ")
+      .replace(/\s+at\s+.*$/gm, '')
+      // Remove file paths and line numbers
+      .replace(/\s+\(.*?:\d+:\d+\)$/gm, '')
+      // Remove console symbols and arrows
+      .replace(/[→✅❌⚠️]/g, '')
+      // Collapse multiple spaces/newlines
+      .replace(/\s{2,}/g, ' ')
+      // Remove leading/trailing whitespace
       .trim()
-    
-    // Remove duplicate phrases (e.g., "Chamber 1: Chamber 1:")
-    cleaned = cleaned.replace(/(\w+(?:\s+\w+)*?):\s*\1:\s*/g, '$1: ')
-    
-    // Remove leading/trailing dots
-    cleaned = cleaned.replace(/^\.+|\.+$/g, '')
-    
-    // Remove multiple consecutive spaces
-    cleaned = cleaned.replace(/\s+/g, ' ')
-    
-    return cleaned || undefined
   }, [message])
 
-  // Extract title from message if not provided
+  // Extract title from message if not provided with smart truncation
   const displayTitle = useMemo(() => {
+    // Explicit title takes precedence
     if (title) return title
+    
+    // No message available
     if (!cleanMessage) return palette.defaultTitle
     
-    // Get first line or first sentence (avoid splitting on decimal numbers)
-    const firstLine = cleanMessage.split('\n')[0].trim()
-    const sentenceMatch = firstLine.match(/^(.{1,100})(?:\.\s|$)/)
-    return sentenceMatch ? sentenceMatch[1].trim() : firstLine.substring(0, 100).trim()
+    // Try to extract first sentence (10-150 chars with punctuation)
+    const sentenceMatch = cleanMessage.match(/^([^.!?]{10,150}?[.!?])/)
+    if (sentenceMatch) return sentenceMatch[1].trim()
+    
+    // Smart truncation at word boundary
+    const maxLength = 80
+    if (cleanMessage.length > maxLength) {
+      const truncated = cleanMessage.substring(0, maxLength)
+      const lastSpace = truncated.lastIndexOf(' ')
+      
+      // Only truncate at space if it's not too early
+      if (lastSpace > maxLength * 0.6) {
+        return truncated.substring(0, lastSpace) + '...'
+      }
+      return truncated + '...'
+    }
+    
+    // Message is short enough to use as-is
+    return cleanMessage
   }, [title, cleanMessage, palette.defaultTitle])
 
   // Secondary message (full message if different from title)
@@ -421,16 +386,21 @@ export const ErrorHighlight = memo(forwardRef<HTMLDivElement, ErrorHighlightProp
     }
   }, [ref])
   
-  // Reset visibility when message/title/errorCode changes
+  // Consolidated visibility and auto-dismiss management
   useEffect(() => {
-    const isNewError = message !== previousMessageRef.current || title !== previousTitleRef.current
+    const hasContent = Boolean(message || title || errorCode)
+    const isNewError = 
+      message !== previousMessageRef.current || 
+      title !== previousTitleRef.current ||
+      errorCode !== previousErrorCodeRef.current
     
-    if (isNewError && (message || title || errorCode)) {
-      setIsVisible(true)
+    // Update refs
+    if (isNewError) {
       previousMessageRef.current = message
       previousTitleRef.current = title
+      previousErrorCodeRef.current = errorCode
       
-      if (import.meta.env.DEV) {
+      if (import.meta.env.DEV && hasContent) {
         console.log('[ErrorHighlight] New error received:', { 
           title, 
           message: message?.substring(0, 100),
@@ -438,39 +408,27 @@ export const ErrorHighlight = memo(forwardRef<HTMLDivElement, ErrorHighlightProp
         })
       }
     }
-  }, [message, title, errorCode])
-
-  // Ensure visibility for new errors
-  useEffect(() => {
-    if ((message || title || errorCode) && !isVisible) {
+    
+    // Show component if we have content
+    if (hasContent && !isVisible) {
       setIsVisible(true)
     }
-  }, [message, title, errorCode, isVisible])
-
-  // Auto-dismiss timer - reset when message/title/errorCode changes
-  useEffect(() => {
-    // Clear existing timer when new error arrives
-    if (autoDismissTimerRef.current) {
-      clearTimeout(autoDismissTimerRef.current)
-      autoDismissTimerRef.current = null
+    
+    // Hide component if no content
+    if (!hasContent && isVisible) {
+      setIsVisible(false)
     }
-
-    // Set new timer if auto-dismiss is enabled and component is visible with content
-    if (autoDismissAfter && isVisible && (message || title || errorCode)) {
-      autoDismissTimerRef.current = setTimeout(() => {
+    
+    // Setup auto-dismiss timer
+    if (autoDismissAfter && isVisible && hasContent) {
+      const timer = setTimeout(() => {
         setIsVisible(false)
         onDismiss?.()
-        autoDismissTimerRef.current = null
       }, autoDismissAfter)
+      
+      return () => clearTimeout(timer)
     }
-
-    return () => {
-      if (autoDismissTimerRef.current) {
-        clearTimeout(autoDismissTimerRef.current)
-        autoDismissTimerRef.current = null
-      }
-    }
-  }, [autoDismissAfter, isVisible, onDismiss, message, title, errorCode])
+  }, [message, title, errorCode, autoDismissAfter, isVisible, onDismiss])
 
   // Spark configurations
   const sparkConfigs = useMemo(
@@ -907,19 +865,17 @@ export const ErrorHighlight = memo(forwardRef<HTMLDivElement, ErrorHighlightProp
         </Box>
 
         <Box className="error-highlight__text" style={textContainerStyle}>
-          {/* Always show error code and message format if we have errorCode or message */}
-          {(errorCode || message || cleanMessage) ? (
+          {/* Show structured format if we have errorCode OR if explicitly showing error format */}
+          {(errorCode || (message && !title)) ? (
             <Box className="error-highlight__error-info" style={errorCodeMessageContainerStyle}>
-              {/* Always show Error Code field - matching error history format */}
               <Box className="error-highlight__error-field" style={errorFieldContainerStyle}>
                 <Box className="error-highlight__error-label" style={errorLabelStyle}>
                   Error Code
                 </Box>
                 <Box className="error-highlight__error-code-value" style={errorCodeValueStyle}>
-                  {errorCode || '-'}
+                  {errorCode || 'N/A'}
                 </Box>
               </Box>
-              {/* Always show Error Message field - matching error history format */}
               <Box className="error-highlight__error-field" style={errorFieldContainerStyle}>
                 <Box className="error-highlight__error-label" style={errorLabelStyle}>
                   Error Message
@@ -936,7 +892,6 @@ export const ErrorHighlight = memo(forwardRef<HTMLDivElement, ErrorHighlightProp
                   {displayTitle}
                 </Box>
               )}
-
               {secondaryMessage && (
                 <Box as="span" className="error-highlight__message" style={messageStyle}>
                   {secondaryMessage}

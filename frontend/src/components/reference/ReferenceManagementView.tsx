@@ -456,6 +456,17 @@ export default function ReferenceManagementView() {
     }
   })
 
+  // Setup scrollable container for nested table (both directions)
+  const tableScrollRef = useScrollable({
+    direction: 'both',
+    gestures: {
+      swipeThreshold: 50,
+      swipeTimeout: 300,
+      enableVerticalSwipe: true,
+      enableHorizontalSwipe: true,
+    }
+  })
+
   return (
     <div style={{ 
       height: 'calc(100vh - 160px)', 
@@ -524,7 +535,7 @@ export default function ReferenceManagementView() {
       <div 
         ref={referenceScrollRef}
         className="scrollable-vertical" 
-        style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', paddingRight: '25px', touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' as any }}
+        style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', paddingRight: '10px', touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' as any }}
       >
         {error && (
           <div
@@ -621,16 +632,18 @@ export default function ReferenceManagementView() {
         </div>
       ) : (
         <div
+          ref={tableScrollRef}
           className="scrollable-both"
           style={{
             backgroundColor: colors.white,
             borderRadius: '8px',
             padding: '20px',
-            paddingRight: '25px',
+            paddingRight: '10px',
             paddingBottom: '25px',
             border: `1px solid ${colors.border}`,
             overflowX: 'auto',
             overflowY: 'auto',
+            minHeight: 0,
             touchAction: 'pan-x pan-y',
             WebkitOverflowScrolling: 'touch' as any,
           }}
@@ -821,7 +834,7 @@ export default function ReferenceManagementView() {
             justifyContent: 'center',
             zIndex: 2000,
           }}
-          onClick={() => !deleting && setShowDeleteDialog(false)}
+
         >
           <div
             style={{
@@ -928,6 +941,16 @@ interface ReferenceEditDialogProps {
 }
 
 function ReferenceEditDialog({ reference, onSave, onClose }: ReferenceEditDialogProps) {
+  // Setup scrollable container for dialog content
+  const dialogScrollRef = useScrollable({
+    direction: 'vertical',
+    gestures: {
+      swipeThreshold: 50,
+      swipeTimeout: 300,
+      enableVerticalSwipe: true,
+      enableHorizontalSwipe: false,
+    }
+  })
   const [referenceId, setReferenceId] = useState(reference?.id || '')
   const [name, setName] = useState(reference?.name || '')
   const [description, setDescription] = useState(reference?.description || '')
@@ -1175,18 +1198,20 @@ function ReferenceEditDialog({ reference, onSave, onClose }: ReferenceEditDialog
         justifyContent: 'center',
         zIndex: 1000,
       }}
-      onClick={onClose}
     >
       <div
+        ref={dialogScrollRef}
         style={{
           backgroundColor: colors.white,
           borderRadius: '8px',
           padding: '24px',
-          paddingRight: '25px',
+          paddingRight: '10px',
           maxWidth: '800px',
           maxHeight: '90vh',
           overflowY: 'auto',
+          overflowX: 'hidden',
           width: '90%',
+          minHeight: 0,
           touchAction: 'pan-y',
           WebkitOverflowScrolling: 'touch' as any,
         }}
