@@ -1,0 +1,28 @@
+# Kernel Command Line Parameters for Plymouth
+# Add these parameters to /boot/firmware/cmdline.txt or /boot/cmdline.txt
+
+# Example complete cmdline.txt (modify according to your system):
+# console=serial0,115200 console=tty3 root=PARTUUID=81a6f469-02 rootfstype=ext4 fsck.repair=yes rootwait quiet splash plymouth.ignore-serial-consoles
+
+# ============================================
+# Required Parameters for Plymouth
+# ============================================
+
+# quiet - Suppresses kernel messages (cleaner boot)
+quiet
+
+# splash - Enables splash screen (REQUIRED for Plymouth)
+splash
+
+# plymouth.ignore-serial-consoles - Prevents Plymouth from interfering with serial console
+plymouth.ignore-serial-consoles
+
+# ============================================
+# Notes
+# ============================================
+# DO NOT include: logo.nologo (conflicts with Plymouth)
+# 
+# If you have logo.nologo in your cmdline.txt, remove it:
+#   sed -i 's/ logo\.nologo//g' /boot/firmware/cmdline.txt
+
+

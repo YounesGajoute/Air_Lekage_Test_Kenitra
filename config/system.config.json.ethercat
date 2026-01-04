@@ -1,0 +1,22 @@
+{
+  "system": {
+    "description": "System Configuration for Air Leakage Test System - EtherCAT Mode",
+    "version": "1.0.0",
+    
+    "chamber_count": 1,
+    "comment_chamber_count": "Number of chambers (1-3). Change this value and rebuild to apply changes.",
+    
+    "hardware_mode": "ethercat",
+    "comment_hardware_mode": "EtherCAT Mode: EtherCAT I/O module via pysoem",
+    
+    "hardware_settings": {
+      "ethercat": {
+        "interface": "eth0",
+        "device_name": "XHS_ECT_MD1616_V2.0",
+        "xml_path": "/home/bot/Air_Leakage_Test/XHS_ECT_050_v2.0 2.xml",
+        "comment_ethercat": "EtherCAT settings. Requires pysoem Python library (install via scripts/setup_ethercat_venv.sh). Use absolute path for xml_path."
+      }
+    }
+  }
+}
+

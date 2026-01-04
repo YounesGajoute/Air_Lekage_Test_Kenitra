@@ -1,0 +1,23 @@
+[Unit]
+Description=Quit Plymouth When Air Leakage Application is Ready
+# Start after airleakage.service but don't require it (in case it fails)
+After=multi-user.target airleakage.service
+Wants=airleakage.service
+# Don't block graphical.target - this service runs in background
+# Not wanted by graphical.target to prevent blocking
+DefaultDependencies=no
+
+[Service]
+Type=simple
+# Run script directly - it handles waiting internally
+ExecStart=/home/bot/Air_Leakage_Test/services/plymouth-quit-on-ready.sh
+StandardOutput=journal
+StandardError=journal
+# Don't fail if script exits early
+SuccessExitStatus=0 1
+# This service should not block boot - it runs until GUI is ready
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
+

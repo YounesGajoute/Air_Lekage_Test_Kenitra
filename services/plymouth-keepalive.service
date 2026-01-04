@@ -1,0 +1,19 @@
+[Unit]
+Description=Keep Plymouth Visible Until Application GUI is Ready
+After=plymouth-start.service
+Before=plymouth-quit-on-ready.service
+Conflicts=plymouth-quit.service
+DefaultDependencies=no
+
+[Service]
+Type=simple
+# Keep Plymouth running by periodically checking and restarting if needed
+ExecStart=/bin/bash -c 'while true; do if ! plymouth ping >/dev/null 2>&1; then plymouthd --mode=boot --attach-to-session --pid-file=/run/plymouth/pid 2>/dev/null || true; sleep 1; plymouth show-splash 2>/dev/null || true; fi; sleep 2; done'
+Restart=always
+RestartSec=2
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+

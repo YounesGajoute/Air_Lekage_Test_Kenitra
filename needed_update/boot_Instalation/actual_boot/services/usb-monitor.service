@@ -1,0 +1,30 @@
+[Unit]
+# This service ensures USB devices are detected and accessible at boot
+# It creates necessary media directories and fixes permissions on existing mounts
+# Runs early in boot sequence before the main application starts
+# BOOT SEQUENCE: udevd → arduino-uart + usb-monitor (parallel) → air-leakage-test → splash-hide
+Description=USB Device Monitor for Air Leakage Test System
+Documentation=file:///home/bot/Air_Leakage_Test/services/README.md
+# CRITICAL: Must start after udevd is ready
+After=systemd-udevd.service
+Requires=systemd-udevd.service
+# Start in parallel with arduino-uart (both depend on udevd)
+# Ensure this completes before air-leakage-test starts
+Before=air-leakage-test.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+ExecStart=/bin/bash /home/bot/Air_Leakage_Test/services/ensure-usb-detection.sh
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=usb-monitor
+# Don't fail if no USB devices are found
+SuccessExitStatus=0 1
+# Timeout to prevent boot delays if USB detection hangs
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target
+

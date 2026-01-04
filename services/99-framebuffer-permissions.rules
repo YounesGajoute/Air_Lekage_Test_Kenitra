@@ -1,0 +1,14 @@
+# Framebuffer device permissions for boot splash screen
+# This ensures /dev/fb0 and other framebuffer devices are accessible
+# to the boot-splash.service and other services that need framebuffer access
+#
+# Permissions: MODE="0666" allows:
+#   - Root user: Full access (always available)
+#   - Bot user: Full access (via world permissions or video group membership)
+#   - All users: Full access (0666 = rw-rw-rw-)
+
+# Set permissions for all framebuffer devices
+KERNEL=="fb[0-9]*", MODE="0666", GROUP="video"
+
+# Alternative: More restrictive (group read-write, others read-only)
+# KERNEL=="fb[0-9]*", MODE="0664", GROUP="video"

@@ -1,0 +1,33 @@
+# Boot Configuration for Plymouth Splash Screen
+# Copy relevant sections to /boot/firmware/config.txt or /boot/config.txt
+
+# ============================================
+# Plymouth Splash Configuration - REQUIRED
+# ============================================
+# disable_splash MUST be 0 (or commented out) for Plymouth to work
+# Plymouth needs splash enabled to show custom logo during boot
+disable_splash=0  # Enabled for Plymouth
+disable_rainbow=1
+blank_timeout=0
+
+# ============================================
+# Graphics Driver Configuration
+# ============================================
+# Enable DRM VC4 V3D driver (required for Plymouth on Raspberry Pi)
+dtoverlay=vc4-kms-v3d
+max_framebuffers=2
+
+# Don't have the firmware create an initial video= setting in cmdline.txt
+# Use the kernel's default instead
+disable_fw_kms_setup=1
+
+# ============================================
+# Additional Configuration (optional)
+# ============================================
+# Disable compensation for displays with overscan
+disable_overscan=1
+
+# Run as fast as firmware / board allows
+arm_boost=1
+
+

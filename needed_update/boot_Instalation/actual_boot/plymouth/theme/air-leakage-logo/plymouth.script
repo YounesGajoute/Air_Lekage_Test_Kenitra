@@ -1,0 +1,38 @@
+# Air Leakage Logo Plymouth Theme Script
+
+# Set black background
+Window.SetBackgroundTopColor(0.00, 0.00, 0.00);
+Window.SetBackgroundBottomColor(0.00, 0.00, 0.00);
+
+# Display logo centered
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetX(Window.GetWidth() / 2 - logo.image.GetWidth() / 2);
+logo.sprite.SetY(Window.GetHeight() / 2 - logo.image.GetHeight() / 2);
+
+# Optional: Add fade-in animation
+fun fade_in() {
+    logo.sprite.SetOpacity(0);
+    var opacity = 0.0;
+    while (opacity < 1.0) {
+        logo.sprite.SetOpacity(opacity);
+        opacity += 0.1;
+        sleep(0.05);
+    }
+    logo.sprite.SetOpacity(1.0);
+}
+
+fade_in();
+
+# Message callback (optional - handles boot messages)
+fun message_callback(text) {
+    # Hide boot messages for cleaner look
+    # To show messages, uncomment the following:
+    # my_image = Image.Text(text, 1, 1, 1);
+    # my_sprite = Sprite(my_image);
+    # my_sprite.SetPosition(Window.GetWidth() / 2 - my_image.GetWidth() / 2, Window.GetHeight() - 100);
+}
+
+Plymouth.SetMessageFunction(message_callback);
+
+

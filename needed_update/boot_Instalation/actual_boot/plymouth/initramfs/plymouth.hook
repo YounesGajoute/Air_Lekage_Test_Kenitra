@@ -1,0 +1,24 @@
+#!/bin/sh
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case $1 in prereqs) prereqs; exit 0;; esac
+. /usr/share/initramfs-tools/hook-functions
+
+# Copy Plymouth binaries
+[ -f /usr/bin/plymouthd ] && copy_exec /usr/bin/plymouthd /bin
+[ -f /usr/bin/plymouth ] && copy_exec /usr/bin/plymouth /bin
+[ -f /usr/sbin/plymouth-set-default-theme ] && copy_exec /usr/sbin/plymouth-set-default-theme /sbin
+
+# Copy theme directory
+if [ -d /usr/share/plymouth/themes/air-leakage-logo ]; then
+    mkdir -p ${DESTDIR}/usr/share/plymouth/themes/air-leakage-logo
+    cp -a /usr/share/plymouth/themes/air-leakage-logo/* ${DESTDIR}/usr/share/plymouth/themes/air-leakage-logo/ 2>/dev/null || true
+fi
+
+# Copy Plymouth configuration
+[ -f /etc/plymouth/plymouth.conf ] && mkdir -p ${DESTDIR}/etc/plymouth && cp /etc/plymouth/plymouth.conf ${DESTDIR}/etc/plymouth/
+
+# Copy Plymouth modules
+[ -d /usr/lib/plymouth ] && mkdir -p ${DESTDIR}/usr/lib/plymouth && cp -a /usr/lib/plymouth/* ${DESTDIR}/usr/lib/plymouth/ 2>/dev/null || true
+
+

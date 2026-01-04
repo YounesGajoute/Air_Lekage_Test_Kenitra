@@ -1,0 +1,35 @@
+{
+  "system": {
+    "description": "System Configuration for Air Leakage Test System",
+    "version": "1.0.0",
+    
+    "chamber_count": 1,
+    "comment_chamber_count": "Number of chambers (1-3). Change this value and rebuild to apply changes.",
+    
+    "hardware_mode": "gpio",
+    "comment_hardware_mode": "Hardware control mode - SELECT ONE:",
+    "comment_mode_options": {
+      "gpio": "Direct Raspberry Pi GPIO pin control (default)",
+      "uart": "Arduino Uno via USB serial (/dev/ttyACM0, 9600 baud)",
+      "ethercat": "EtherCAT I/O module via pysoem (requires Python virtual environment)"
+    },
+    "comment_mode_note": "Only set hardware_mode. The system automatically configures the selected mode.",
+    
+    "hardware_settings": {
+      "comment": "Mode-specific settings (only used for the selected hardware_mode)",
+      
+      "uart": {
+        "baud_rate": 9600,
+        "comment_uart": "Arduino UART baud rate. Port is set via ARDUINO_UART_PORT environment variable (default: /dev/ttyACM0)."
+      },
+      
+      "ethercat": {
+        "interface": "eth0",
+        "device_name": "XHS_ECT_MD1616_V2.0",
+        "xml_path": "XHS_ECT_050_v2.0 2.xml",
+        "comment_ethercat": "EtherCAT settings. Requires pysoem Python library (install via scripts/setup_ethercat_venv.sh)."
+      }
+    }
+  }
+}
+

@@ -1,0 +1,16 @@
+{
+  "test_timeouts": {
+    "description": "Default timeout values for test phases (in seconds)",
+    "filling_timeout": 50,
+    "regulation_timeout": 30,
+    "emptying_timeout": 15,
+    "comment": "These values can be overridden in system settings. Timeouts are in seconds."
+  },
+  "test_thresholds": {
+    "description": "Default threshold values for test phases (in mbar)",
+    "stability_variation_threshold": 20,
+    "regulation_tolerance": 20,
+    "comment": "Maximum allowed pressure variation from target during stabilization phase. Regulation tolerance is the acceptable pressure range during regulation phase. Can be overridden in system settings."
+  }
+}
+

@@ -1,0 +1,10 @@
+[Plymouth Theme]
+Name=Air Leakage Logo
+Description=Custom logo for Air Leakage Test System
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/air-leakage-logo
+ScriptFile=/usr/share/plymouth/themes/air-leakage-logo/plymouth.script
+
+

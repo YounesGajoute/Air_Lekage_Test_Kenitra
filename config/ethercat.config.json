@@ -1,0 +1,92 @@
+{
+  "ethercat": {
+    "description": "EtherCAT Pin Configuration for Air Leakage Test System",
+    "version": "1.0.0",
+    "device": {
+      "name": "XHS_ECT_MD1616_V2.0",
+      "description": "EtherCAT I/O module with 16 digital inputs and 16 digital outputs",
+      "numInputs": 16,
+      "numOutputs": 16,
+      "comment": "XHS_ECT_MD1616_V2.0 provides 16DI/16DO. Other compatible devices may have different pin counts."
+    },
+    "pins": {
+      "valves": {
+        "inlet": {
+          "description": "Inlet valve control pins for each chamber (EtherCAT outputs)",
+          "chambers": [0, 1, 2],
+          "mode": "output",
+          "activeHigh": true,
+          "comment": "CH0_INLET: DO0, CH1_INLET: DO1, CH2_INLET: DO2. For 1 chamber: [0], for 2 chambers: [0, 1], for 3 chambers: [0, 1, 2]"
+        },
+        "outlet": {
+          "description": "Outlet valve control pins for each chamber (EtherCAT outputs)",
+          "chambers": [3, 4, 5],
+          "mode": "output",
+          "activeHigh": true,
+          "comment": "CH0_OUTLET: DO3, CH1_OUTLET: DO4, CH2_OUTLET: DO5. For 1 chamber: [3], for 2 chambers: [3, 4], for 3 chambers: [3, 4, 5]"
+        },
+        "emptyTank": {
+          "description": "Empty tank valve control pins for each chamber (EtherCAT outputs)",
+          "chambers": [3, 4, 5],
+          "mode": "output",
+          "activeHigh": true,
+          "comment": "Shared with outlet valve. For 1 chamber: [3], for 2 chambers: [3, 4], for 3 chambers: [3, 4, 5]"
+        }
+      },
+      "buttons": {
+        "start": {
+          "description": "Start button input pin (EtherCAT input)",
+          "pin": 12,
+          "mode": "input",
+          "activeHigh": false,
+          "comment": "DI12 - START_BTN (active low - actif bas)"
+        },
+        "stop": {
+          "description": "Stop button input pin (EtherCAT input)",
+          "pin": 13,
+          "mode": "input",
+          "activeHigh": false,
+          "comment": "DI13 - STOP_BTN (active low - actif bas)"
+        }
+      },
+      "leds": {
+        "statusGreen": {
+          "description": "Green status LED - reflects START button state",
+          "pin": 9,
+          "mode": "output",
+          "activeHigh": true,
+          "comment": "DO9 - GREEN_LED"
+        },
+        "statusRed": {
+          "description": "Red status LED - reflects STOP button state",
+          "pin": 10,
+          "mode": "output",
+          "activeHigh": true,
+          "comment": "DO10 - RED_LED"
+        },
+        "statusYellow": {
+          "description": "Yellow status LED (optional)",
+          "pin": 11,
+          "mode": "output",
+          "activeHigh": true,
+          "comment": "DO11 - YELLOW_LED (optional, set to -1 to disable)"
+        }
+      }
+    },
+    "notes": [
+      "Pin numbers are EtherCAT I/O module pin numbers (0-15 for 16DI/16DO device)",
+      "Outputs: DO0-DO15 (0-15)",
+      "Inputs: DI0-DI15 (0-15)",
+      "Inlet valves: CH0=DO0, CH1=DO1, CH2=DO2",
+      "Outlet valves: CH0=DO3, CH1=DO4, CH2=DO5",
+      "Outlet and Empty tank valves share the same pin per chamber",
+      "LEDs: GREEN=DO9, RED=DO10, YELLOW=DO11",
+      "Buttons: START=DI12 (active low), STOP=DI13 (active low)",
+      "Pin arrays must match chamber_count in system.config.json",
+      "For 1 chamber: arrays have 1 element",
+      "For 2 chambers: arrays have 2 elements",
+      "For 3 chambers: arrays have 3 elements"
+    ]
+  }
+}
+

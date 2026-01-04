@@ -1,0 +1,92 @@
+# Air Leakage Test System - Python Dependencies
+# Generated from comprehensive analysis of all Python scripts
+#
+# QUICK START:
+#   Run the setup script (recommended):
+#     bash scripts/setup_python_dependencies.sh
+#
+#   Or manually create a virtual environment:
+#     python3 -m venv venv
+#     source venv/bin/activate
+#     pip install -r requirements.txt
+
+# ============================================================================
+# Core Hardware Control Dependencies
+# ============================================================================
+
+# EtherCAT Communication
+# Required for EtherCAT mode hardware control (scripts/ethercat_bridge.py, scripts/test_ethercat_io.py)
+# Tested with version 1.1.12
+pysoem>=1.1.0
+
+# Serial Communication (Arduino UART)
+# Required for UART mode hardware control (test_arduino_protocol.py)
+# Note: Package name is 'pyserial' but imported as 'serial'
+pyserial>=3.5
+
+# GPIO Control (Raspberry Pi)
+# Note: Only one of these is needed depending on Raspberry Pi model
+# For Raspberry Pi 4 and older:
+RPi.GPIO>=0.7.1; platform_machine == "armv7l" or platform_machine == "aarch64"
+
+# For Raspberry Pi 5 (CM5) - uses libgpiod:
+# lgpio is typically installed via system package: sudo apt-get install python3-lgpio
+# If installing via pip (not recommended for Pi 5):
+# lgpio>=1.2.0; platform_machine == "aarch64"
+
+# ============================================================================
+# Optional/Development Dependencies
+# ============================================================================
+
+# Web Automation (for screenshot capture scripts)
+# Optional: Only needed for scripts/capture-with-selenium.py
+selenium>=4.0.0
+
+# ============================================================================
+# Notes:
+# ============================================================================
+# 1. Standard library modules (sys, json, os, time, threading, struct, sqlite3, 
+#    argparse, pathlib, logging, queue, weakref, typing, functools, datetime, 
+#    shutil) are included with Python and do not need to be installed.
+#
+# 2. GPIO Library Selection:
+#    - Raspberry Pi 4 and older: Use RPi.GPIO
+#    - Raspberry Pi 5 (CM5): Use lgpio (installed via system package manager)
+#    - The gpio_manager.py script will automatically detect and use the 
+#      available library
+#
+# 3. EtherCAT Setup:
+#    - pysoem requires raw socket access (typically needs root or capabilities)
+#    - See scripts/setup_ethercat_permissions.sh for permission setup
+#    - EtherCAT interface must be configured and connected
+#
+# 4. Installation:
+#    
+#    IMPORTANT: Modern Linux systems (Debian 12+, Ubuntu 23.04+) use externally-managed
+#    Python environments (PEP 668). You MUST use a virtual environment.
+#    
+#    Option A - Use existing EtherCAT virtual environment (RECOMMENDED):
+#        source venv_ethercat/bin/activate
+#        pip install -r requirements.txt
+#    
+#    Option B - Create a new virtual environment:
+#        python3 -m venv venv
+#        source venv/bin/activate
+#        pip install --upgrade pip
+#        pip install -r requirements.txt
+#    
+#    Option C - Install system packages (if available):
+#        sudo apt-get install python3-pysoem python3-serial python3-rpi.gpio
+#        # Note: Not all packages may be available via apt
+#    
+#    Option D - Override (NOT RECOMMENDED, use only if necessary):
+#        pip install --break-system-packages -r requirements.txt
+#    
+#    For EtherCAT specifically: Use scripts/setup_ethercat_venv.sh
+#    For GPIO: RPi.GPIO may require system packages (python3-dev, python3-pip)
+#
+# 5. Platform-specific notes:
+#    - RPi.GPIO is only available/needed on ARM platforms (Raspberry Pi)
+#    - lgpio for Pi 5 should be installed via apt: sudo apt-get install python3-lgpio
+#    - Selenium requires Chrome/Chromium browser and chromedriver
+

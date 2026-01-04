@@ -1,0 +1,129 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+# Note: Keep root package-lock.json for Electron dependencies
+
+# Build outputs
+dist/
+frontend/dist/
+dist-electron/
+*.js
+!scripts/**/*.sh
+!*.config.js
+*.js.map
+*.d.ts.map
+
+# Runtime data
+data/*.db
+data/*.db-journal
+data/*.db.backup.*
+log/
+*.log
+electron.log
+electron-debug.log
+npm-install.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Backups
+backups/
+data/backups/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+.env.production
+.env.development
+
+# IDE & Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Cache
+.cache/
+.parcel-cache/
+.npm/
+.eslintcache
+*.tsbuildinfo
+
+# Test coverage
+coverage/
+.nyc_output/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.temp
+8388609
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Desktop.ini
+
+# Python (if backend is added later)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+venv_ethercat/
+venv_python/
+env/
+ENV/
+.venv
+
+# Electron specific
+out/
+app/
+
+# Large media files (review individually)
+# *.jpg
+# *.png
+# Uncomment above if you want to ignore all images, but logo.png should be kept
+
+# Screenshots - exclude user-generated but keep examples
+screenshots/*.png
+screenshots/*.jpg
+!screenshots/README.md
+!screenshots/example*.png
+
+# Test files - exclude test results but keep test source
+# Note: Consider including test source files (tests/, test_*.ts) for CI/CD
+# Uncomment below to include test files:
+# !tests/
+# !test_*.ts
+# !test_*.js
+# !*.test.ts
+# !*.test.js
+# !*.spec.ts
+# !*.spec.js
+tests/
+test_*.ts
+test_*.js
+*.test.ts
+*.test.js
+*.spec.ts
+*.spec.js
+# Test results and coverage
+*.test.result
+*.test.output
+
+# Test data - exclude data CSVs but keep templates
+*.csv
+!config/**/*.csv
+!needed_update/reference_import_template*.csv
+

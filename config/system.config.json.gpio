@@ -1,0 +1,17 @@
+{
+  "system": {
+    "description": "System Configuration for Air Leakage Test System - GPIO Mode",
+    "version": "1.0.0",
+    
+    "chamber_count": 1,
+    "comment_chamber_count": "Number of chambers (1-3). Change this value and rebuild to apply changes.",
+    
+    "hardware_mode": "gpio",
+    "comment_hardware_mode": "GPIO Mode: Direct Raspberry Pi GPIO pin control",
+    
+    "hardware_settings": {
+      "comment": "GPIO mode uses config/gpio.config.json for pin assignments"
+    }
+  }
+}
+

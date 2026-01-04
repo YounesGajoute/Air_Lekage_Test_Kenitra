@@ -1,0 +1,20 @@
+[Unit]
+# This service sets system time programmatically
+# NOTE: Uses template syntax (%i) but not defined as @.service template
+# Status: Usage unclear - verify if this service is actually used
+# If unused, consider removing or fixing template syntax
+# See SYSTEM_TIME_SET_SERVICE.md for details
+Description=Set System Time (Triggered Service)
+DefaultDependencies=no
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /home/bot/Air_Leakage_Test/services/set-system-time.sh %i
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=system-time-set
+
+[Install]
+WantedBy=multi-user.target
+

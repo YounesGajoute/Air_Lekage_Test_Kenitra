@@ -1,0 +1,19 @@
+{
+  "system": {
+    "description": "System Configuration for Air Leakage Test System",
+    "version": "1.0.0",
+    "chamber_count": 3,
+    "comment": "Number of chambers (1-3). Change this value and restart the application to apply changes.",
+    "use_gpio": 0,
+    "use_arduino_uart": 0,
+    "use_ethercat": 1,
+    "comment_hardware_mode": "Hardware control mode flags (0 = false, 1 = true). Only one should be 1. Priority: ethercat > uart > gpio. If all are 0 or use_gpio is undefined, defaults to GPIO mode.",
+    "arduino_uart_baud": 9600,
+    "comment_arduino": "Arduino UART baud rate (used when use_arduino_uart = 1). Port is set via ARDUINO_UART_PORT environment variable (default: /dev/ttyACM0).",
+    "ethercat_interface": "eth0",
+    "ethercat_device_name": "XHS_ECT_MD1616_V2.0",
+    "ethercat_xml_path": "XHS_ECT_050_v2.0 2.xml",
+    "comment_ethercat": "EtherCAT settings (used when use_ethercat = 1). Interface is set via ethercat_interface (default: eth0). Requires pysoem Python library."
+  }
+}
+

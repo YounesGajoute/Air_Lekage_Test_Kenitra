@@ -1,0 +1,193 @@
+#!/bin/bash
+# Offline Package Installation Script
+# This script installs .deb files from the same directory as the script
+
+# Don't exit on error - we want to continue installing packages even if one fails
+set +e
+
+# Colors for output
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+RED='\033[0;31m'
+NC='\033[0m' # No Color
+
+# Function to print colored output
+print_status() {
+    echo -e "${GREEN}✓${NC} $1"
+}
+
+print_warning() {
+    echo -e "${YELLOW}⚠${NC} $1"
+}
+
+print_error() {
+    echo -e "${RED}✗${NC} $1"
+}
+
+print_info() {
+    echo -e "${BLUE}ℹ${NC} $1"
+}
+
+# Check if running as root
+if [ "$EUID" -ne 0 ]; then 
+    print_error "This script must be run as root (use sudo)"
+    exit 1
+fi
+
+# Get script directory (where .deb files should be located)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PACKAGES_DIR="$SCRIPT_DIR"
+
+echo "=========================================="
+echo "Offline Package Installation Script"
+echo "=========================================="
+echo ""
+
+print_status "Looking for .deb files in: $PACKAGES_DIR"
+
+# Find all .deb files in the script directory (excluding the install script itself)
+DEB_FILES=$(find "$PACKAGES_DIR" -maxdepth 1 -name "*.deb" -type f 2>/dev/null)
+
+if [ -z "$DEB_FILES" ]; then
+    print_error "No .deb files found in $PACKAGES_DIR"
+    print_info "Please place .deb package files in the same directory as this install script"
+    exit 1
+fi
+
+# Count .deb files
+DEB_COUNT=$(echo "$DEB_FILES" | wc -l)
+print_info "Found $DEB_COUNT .deb file(s) to install"
+
+echo ""
+echo "=========================================="
+echo "Installing packages"
+echo "=========================================="
+echo ""
+
+# List packages to be installed
+print_info "Packages to install:"
+echo "$DEB_FILES" | while read -r deb_file; do
+    PACKAGE_NAME=$(dpkg-deb -f "$deb_file" Package 2>/dev/null || basename "$deb_file")
+    print_info "  - $PACKAGE_NAME"
+done
+
+echo ""
+
+# Install all .deb files
+print_info "Installing packages..."
+
+# Convert to array for proper iteration (only in current directory)
+mapfile -t DEB_ARRAY < <(find "$PACKAGES_DIR" -maxdepth 1 -name "*.deb" -type f 2>/dev/null)
+
+FAILED_INSTALLS=0
+INSTALLED_COUNT=0
+
+# First pass: install all packages (dependencies may fail, that's okay)
+for deb_file in "${DEB_ARRAY[@]}"; do
+    PACKAGE_NAME=$(dpkg-deb -f "$deb_file" Package 2>/dev/null || basename "$deb_file")
+    print_info "Installing: $PACKAGE_NAME"
+    
+    if dpkg -i "$deb_file" 2>&1; then
+        print_status "Installed: $PACKAGE_NAME"
+        INSTALLED_COUNT=$((INSTALLED_COUNT + 1))
+    else
+        print_warning "Installation issue with: $PACKAGE_NAME (may need dependencies or already installed)"
+        FAILED_INSTALLS=$((FAILED_INSTALLS + 1))
+    fi
+done
+
+# Second pass: try installing all at once (helps with dependency resolution)
+if [ ${#DEB_ARRAY[@]} -gt 0 ]; then
+    print_info "Attempting to resolve dependencies by installing all packages together..."
+    dpkg -i "${DEB_ARRAY[@]}" 2>&1 | grep -E "(Setting up|Processing|Unpacking|Error|error)" || true
+    print_info "Second pass installation completed"
+fi
+
+# Check for broken dependencies and try to fix them
+print_info "Checking for broken dependencies..."
+
+# Try to configure packages (this fixes some dependency issues)
+if dpkg --configure -a 2>&1; then
+    print_status "Package configuration completed"
+else
+    print_warning "Some packages may need manual configuration"
+fi
+
+# Check for broken packages
+BROKEN=$(dpkg -l | grep -v "^ii" | grep -v "^rc" | grep -v "^un" | grep -v "^|" | tail -n +5 | awk '{print $2}' | grep -v "^$" || true)
+
+if [ -n "$BROKEN" ]; then
+    print_warning "Some packages may have unmet dependencies:"
+    echo "$BROKEN" | while read -r pkg; do
+        print_warning "  - $pkg"
+    done
+    echo ""
+    print_info "Attempting to fix broken dependencies (requires network connection)..."
+    
+    # Try to fix broken dependencies (only works if network is available)
+    if apt-get install -f -y 2>&1; then
+        print_status "Dependencies resolved"
+    else
+        print_warning "Could not automatically resolve dependencies (offline mode)"
+        print_info "Missing dependencies may need to be downloaded and placed in packages directory"
+    fi
+else
+    print_status "No broken packages detected"
+fi
+
+# Verify installation (optional - check for common packages)
+echo ""
+echo "=========================================="
+echo "Verification"
+echo "=========================================="
+
+# Check if any of the installed packages provide useful commands
+INSTALLED_COMMANDS=0
+
+if command -v xdotool &> /dev/null; then
+    print_status "xdotool is installed"
+    INSTALLED_COMMANDS=$((INSTALLED_COMMANDS + 1))
+fi
+
+if command -v feh &> /dev/null; then
+    print_status "feh is installed"
+    INSTALLED_COMMANDS=$((INSTALLED_COMMANDS + 1))
+fi
+
+if command -v fbi &> /dev/null; then
+    print_status "fbi is installed"
+    INSTALLED_COMMANDS=$((INSTALLED_COMMANDS + 1))
+fi
+
+if command -v plymouth &> /dev/null; then
+    PLYMOUTH_VERSION=$(plymouth --version 2>/dev/null || echo "installed")
+    print_status "Plymouth is installed ($PLYMOUTH_VERSION)"
+    INSTALLED_COMMANDS=$((INSTALLED_COMMANDS + 1))
+fi
+
+if [ "$INSTALLED_COMMANDS" -eq 0 ]; then
+    print_info "Check installed packages with: dpkg -l"
+fi
+
+echo ""
+echo "=========================================="
+echo "Installation Summary"
+echo "=========================================="
+echo ""
+print_info "Packages directory: $PACKAGES_DIR"
+print_info "Total packages found: $DEB_COUNT"
+print_info "Successfully processed: $INSTALLED_COUNT"
+
+if [ "$FAILED_INSTALLS" -gt 0 ]; then
+    print_warning "$FAILED_INSTALLS package(s) had installation issues (may already be installed or need dependencies)"
+    print_info "Review the output above for details"
+else
+    print_status "All packages processed successfully"
+fi
+
+echo ""
+print_info "Installation complete!"
+print_info "You can verify installed packages with: dpkg -l | grep <package-name>"
+echo ""
+

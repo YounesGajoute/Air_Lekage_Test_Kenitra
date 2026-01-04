@@ -1,0 +1,31 @@
+[Unit]
+Description=Restore RTC Time at Boot
+Documentation=https://www.freedesktop.org/software/systemd/man/systemd.service.html
+# Run early in boot process, before most services
+# Critical: Run after modules are loaded (RTC driver) but before journald starts
+DefaultDependencies=no
+After=systemd-modules-load.service
+Before=systemd-journald.service time-sync.target sysinit.target shutdown.target
+Conflicts=shutdown.target
+# Don't run during shutdown
+# Check if RTC device exists (OR condition - either path is OK)
+ConditionPathExists=|/dev/rtc
+ConditionPathExists=|/dev/rtc0
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Use wrapper script for better error handling and logging
+ExecStart=/home/bot/Air_Leakage_Test/services/hwclock-restore-wrapper.sh
+# Always succeed - don't block boot if RTC fails
+SuccessExitStatus=0
+# Timeout to prevent boot delays if RTC hardware fails or is slow
+TimeoutStartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=hwclock-restore
+
+[Install]
+# Install to sysinit.target (early boot) so it runs before most services
+WantedBy=sysinit.target
+

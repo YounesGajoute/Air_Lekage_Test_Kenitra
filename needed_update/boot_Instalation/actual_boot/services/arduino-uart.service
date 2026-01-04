@@ -1,0 +1,31 @@
+[Unit]
+# This service detects Arduino UART port at boot
+# It creates /etc/systemd/system/arduino-uart.env with ARDUINO_UART_PORT
+# If Arduino is not found, it still creates the env file with default value
+# The main application reads this env file to find the Arduino port
+# BOOT SEQUENCE: udevd → arduino-uart + usb-monitor (parallel) → air-leakage-test → splash-hide
+Description=Arduino UART Port Manager for Air Leakage Test System
+Documentation=file:///home/bot/Air_Leakage_Test/services/README.md
+# CRITICAL: Must start after udevd is ready
+After=systemd-udevd.service
+Requires=systemd-udevd.service
+# Start in parallel with usb-monitor (both depend on udevd)
+# Ensure this completes before air-leakage-test starts
+Before=air-leakage-test.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+# Wait for Arduino device to be available and set up environment
+ExecStart=/bin/bash /home/bot/Air_Leakage_Test/services/setup-arduino-uart.sh
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=arduino-uart
+# Don't fail if Arduino is not connected (allows fallback to direct GPIO)
+SuccessExitStatus=0 1
+# Timeout to prevent boot delays if Arduino detection hangs
+TimeoutStartSec=15
+
+[Install]
+WantedBy=multi-user.target

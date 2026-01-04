@@ -1,0 +1,18 @@
+{
+  "executionEnvironments": [
+    {
+      "root": "./backend",
+      "pythonVersion": "3.13",
+      "pythonPlatform": "Linux",
+      "venvPath": "./backend",
+      "venv": "venv",
+      "extraPaths": [
+        "./backend/venv/lib/python3.13/site-packages"
+      ]
+    }
+  ],
+  "typeCheckingMode": "basic",
+  "reportMissingImports": "none",
+  "reportMissingTypeStubs": false
+}
+

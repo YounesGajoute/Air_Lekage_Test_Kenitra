@@ -1,0 +1,85 @@
+{
+  "gpio": {
+    "description": "GPIO Pin Configuration for Air Leakage Test System",
+    "version": "1.0.0",
+    "pins": {
+      "valves": {
+        "inlet": {
+          "description": "Inlet valve control pins for each chamber",
+          "chambers": [24, 6, 13],
+          "mode": "output",
+          "activeHigh": true,
+          "comment": "Chamber 0: GPIO 24, Chamber 1: GPIO 6, Chamber 2: GPIO 13. Only the first N pins (based on chamber_count in system.config.json) will be used."
+        },
+        "outlet": {
+          "description": "Outlet valve control pins for each chamber",
+          "chambers": [27, 22, 17],
+          "mode": "output",
+          "activeHigh": true,
+          "comment": "Chamber 0: GPIO 27, Chamber 1: GPIO 22, Chamber 2: GPIO 17. Only the first N pins (based on chamber_count in system.config.json) will be used."
+        },
+        "emptyTank": {
+          "description": "Empty tank valve control pins for each chamber",
+          "chambers": [27, 17, 22],
+          "mode": "output",
+          "activeHigh": true,
+          "comment": "Chamber 0: GPIO 27, Chamber 1: GPIO 17, Chamber 2: GPIO 22. Only the first N pins (based on chamber_count in system.config.json) will be used."
+        }
+      },
+      "buttons": {
+        "start": {
+          "description": "Start button input pin",
+          "pin": 16,
+          "mode": "input",
+          "pullUp": true,
+          "activeLow": true,
+          "comment": "GPIO 16 - Start test button"
+        },
+        "stop": {
+          "description": "Stop button input pin",
+          "pin": 25,
+          "mode": "input",
+          "pullUp": true,
+          "activeLow": true,
+          "comment": "GPIO 25 - Stop test button"
+        }
+      },
+      "leds": {
+        "statusGreen": {
+          "description": "Green status LED - reflects START button state",
+          "pin": 4,
+          "mode": "output",
+          "activeHigh": true,
+          "comment": "GPIO 4 - Green LED turns ON when START button is enabled (test can be started). Allows test initiation from UI or GPIO START button."
+        },
+        "statusRed": {
+          "description": "Red status LED - reflects STOP button state",
+          "pin": 23,
+          "mode": "output",
+          "activeHigh": true,
+          "comment": "GPIO 23 - Red LED turns ON when STOP button is enabled (test is running). Allows test stopping from UI or GPIO STOP button."
+        },
+        "statusYellow": {
+          "description": "Yellow status LED - additional status indicator",
+          "pin": 18,
+          "mode": "output",
+          "activeHigh": true,
+          "comment": "GPIO 18 - Yellow status LED for additional status indication"
+        }
+      }
+    },
+    "gpiochip": {
+      "name": "gpiochip0",
+      "description": "GPIO chip device name for Raspberry Pi 5 (libgpiod)",
+      "comment": "On Pi 5, use gpiochip0. On older Pi models, may use gpiochip1 or sysfs"
+    },
+    "notes": [
+      "Pin numbers use BCM (Broadcom) numbering",
+      "For Raspberry Pi 5, use libgpiod (gpiochip0)",
+      "For older Pi models, sysfs interface may be used",
+      "All pins are configured as active high unless specified otherwise",
+      "Input pins use pull-up resistors by default"
+    ]
+  }
+}
+

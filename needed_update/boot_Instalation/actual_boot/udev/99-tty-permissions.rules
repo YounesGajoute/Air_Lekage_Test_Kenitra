@@ -1,0 +1,3 @@
+# Allow bot user to access tty7 for X server
+KERNEL=="tty7", MODE="0666", GROUP="tty"
+

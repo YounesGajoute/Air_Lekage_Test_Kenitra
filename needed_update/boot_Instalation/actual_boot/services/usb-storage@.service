@@ -1,0 +1,46 @@
+[Unit]
+# Template service for USB storage device mounting
+# Triggered automatically when USB storage device is detected via udev rules
+# %i is replaced with device name (e.g., sda1, sdb1)
+# Mounts device to /media/bot/ with proper permissions for bot user
+# Handles both udisks2 and custom mount scenarios
+Description=USB Storage Device Handler for %i
+Documentation=file:///home/bot/Air_Leakage_Test/USB_EVENT_DRIVEN_ARCHITECTURE.md
+After=systemd-udevd.service
+Wants=systemd-udevd.service
+BindsTo=dev-%i.device
+After=dev-%i.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+# Wait a moment for device to be fully initialized
+ExecStartPre=/bin/sleep 0.5
+# Always use custom mount handler to ensure proper permissions
+# Improved error handling: try mount handler first, then fix permissions if needed
+ExecStart=/usr/local/bin/usb-mount-handler.sh /dev/%i
+# If mount handler fails, try fixing permissions (device might already be mounted)
+ExecStartPost=-/usr/local/bin/fix-usb-permissions.sh /dev/%i
+# Log the event for USBService.ts monitoring
+ExecStartPost=/bin/bash -c 'logger -t usb-storage "USB storage device %i mounted"'
+# Call detection script ONCE (eliminates duplicate calls from udev rules)
+ExecStartPost=-/bin/bash /home/bot/Air_Leakage_Test/scripts/detect-usb-devices.sh
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=usb-storage
+# Allow both success and failure (device might already be mounted correctly)
+SuccessExitStatus=0 1
+
+# Cleanup on stop (unmount)
+ExecStop=/bin/bash -c 'if command -v udisksctl >/dev/null 2>&1; then /usr/bin/udisksctl unmount -b /dev/%i 2>/dev/null || true; else /bin/umount -l /dev/%i 2>/dev/null || true; fi'
+ExecStopPost=/bin/bash -c 'logger -t usb-storage "USB storage device %i unmounted"'
+# Call detection script ONCE on removal (eliminates duplicate calls)
+ExecStopPost=-/bin/bash /home/bot/Air_Leakage_Test/scripts/detect-usb-devices.sh
+
+# Timeout to prevent hanging on slow devices
+TimeoutStartSec=10
+
+[Install]
+WantedBy=multi-user.target
+

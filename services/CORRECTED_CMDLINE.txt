@@ -1,0 +1,54 @@
+# Raspberry Pi cmdline.txt - Corrected for Complete Logo Disable
+# 
+# This file should contain ALL parameters on a SINGLE LINE
+# Do not add line breaks - all parameters separated by spaces
+#
+# Add these parameters to your existing cmdline.txt:
+# logo.nologo quiet loglevel=3 console=tty3 vt.global_cursor_default=0 consoleblank=0
+#
+# Example full cmdline.txt (if starting fresh):
+# console=serial0,115200 console=tty1 root=PARTUUID=xxxx-xxxx rootfstype=ext4 fsck.repair=yes rootwait quiet splash console=tty3 loglevel=3 logo.nologo vt.global_cursor_default=0 consoleblank=0
+
+# ============================================
+# Required Parameters for Complete Logo Disable
+# ============================================
+# 
+# logo.nologo                    - Completely removes Raspberry Pi logo
+# quiet                          - Suppresses most boot messages
+# loglevel=3                     - Reduces kernel message verbosity (0=silent, 3=errors only)
+# console=tty3                   - Redirects boot messages to tty3 (away from main display)
+# vt.global_cursor_default=0     - Disables blinking cursor
+# consoleblank=0                 - Prevents console screen blanking
+#
+# ============================================
+# How to Apply
+# ============================================
+#
+# 1. Backup current cmdline.txt:
+#    sudo cp /boot/firmware/cmdline.txt /boot/firmware/cmdline.txt.backup
+#    OR
+#    sudo cp /boot/cmdline.txt /boot/cmdline.txt.backup
+#
+# 2. Edit cmdline.txt:
+#    sudo nano /boot/firmware/cmdline.txt
+#    OR
+#    sudo nano /boot/cmdline.txt
+#
+# 3. Add these parameters to the END of the existing line (all on one line):
+#    logo.nologo quiet loglevel=3 console=tty3 vt.global_cursor_default=0 consoleblank=0
+#
+# 4. Save and reboot:
+#    sudo reboot
+#
+# ============================================
+# Verification
+# ============================================
+#
+# After reboot, verify:
+# - No Raspberry Pi logo appears
+# - Minimal boot messages
+# - No blinking cursor
+# - Screen doesn't blank
+#
+# Check current cmdline:
+# cat /boot/firmware/cmdline.txt | grep logo.nologo

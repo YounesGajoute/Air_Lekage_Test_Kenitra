@@ -1,0 +1,33 @@
+# Udev rules for Arduino UART devices
+# Prevents Arduino from being treated as USB storage
+# Ensures proper permissions and device availability
+#
+# Permissions: MODE="0664" with GROUP="dialout" allows:
+#   - Root user: Full access (always available)
+#   - Bot user: Full access (via dialout group membership - bot is in dialout group)
+#   - Others: Read-only access (0664 = rw-rw-r--)
+
+# Arduino Uno (native USB) - Vendor ID 2341
+# Security: MODE="0664" allows group read/write, world read-only (more secure than 0666)
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2341", ATTRS{idProduct}=="0043", \
+  MODE="0664", GROUP="dialout", \
+  SYMLINK+="arduino-uno", \
+  RUN+="/bin/bash /home/bot/Air_Leakage_Test/services/setup-arduino-uart.sh"
+
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2341", ATTRS{idProduct}=="0001", \
+  MODE="0664", GROUP="dialout", \
+  SYMLINK+="arduino-uno", \
+  RUN+="/bin/bash /home/bot/Air_Leakage_Test/services/setup-arduino-uart.sh"
+
+# Arduino Mega 2560 - Vendor ID 2341
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2341", ATTRS{idProduct}=="0010", \
+  MODE="0664", GROUP="dialout", \
+  SYMLINK+="arduino-mega", \
+  RUN+="/bin/bash /home/bot/Air_Leakage_Test/services/setup-arduino-uart.sh"
+
+# Prevent Arduino from being auto-mounted as USB storage
+# Block devices from Arduino vendor should NOT be mounted
+SUBSYSTEM=="block", KERNEL=="sd[a-z][0-9]*", ATTRS{idVendor}=="2341", \
+  ENV{UDISKS_IGNORE}="1", \
+  ENV{ID_MEDIA}="0"
+

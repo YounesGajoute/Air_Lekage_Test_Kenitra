@@ -1,0 +1,32 @@
+[Unit]
+# This service periodically checks USB device status
+# Runs every 30 seconds to monitor USB storage and printer devices
+# Optional monitoring service - can be disabled if not needed
+Description=Periodic USB Device Check for Air Leakage Test System
+Documentation=file:///home/bot/Air_Leakage_Test/services/README.md
+# Network is needed but don't block startup - start in parallel
+After=network.target
+# Changed from Wants=air-leakage-test.service to avoid ordering cycle
+# This service can start independently and will check USB status regardless
+# It doesn't need to wait for the main application
+# Network available when ready, but won't block service startup
+
+[Service]
+Type=simple
+User=bot
+Group=bot
+WorkingDirectory=/home/bot/Air_Leakage_Test
+Environment="PATH=/usr/local/bin:/usr/bin:/bin"
+ExecStart=/bin/bash -c 'while true; do /home/bot/Air_Leakage_Test/services/check-usb-status.sh; sleep 30; done'
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=usb-check
+# Resource limits to prevent excessive CPU/memory usage
+CPUQuota=10%
+MemoryMax=50M
+
+[Install]
+WantedBy=multi-user.target
+

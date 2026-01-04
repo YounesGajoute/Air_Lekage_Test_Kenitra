@@ -1,0 +1,19 @@
+[Unit]
+Description=Air Leakage Test - Early Boot Splash Screen
+DefaultDependencies=no
+After=local-fs.target sysinit.target
+Before=graphical.target display-manager.service lightdm.service getty@tty1.service
+Wants=local-fs.target
+Conflicts=getty@tty1.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /home/bot/Air_Leakage_Test/scripts/show-splash-fb.sh show
+ExecStop=/bin/bash /home/bot/Air_Leakage_Test/scripts/show-splash-fb.sh hide
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=graphical.target
+

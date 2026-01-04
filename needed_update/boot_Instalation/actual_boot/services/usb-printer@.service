@@ -1,0 +1,45 @@
+[Unit]
+# Template service for USB printer device handling
+# Triggered automatically when USB printer is detected via udev rules
+# %i is replaced with printer device name (e.g., lp0, lp1)
+# Loads usblp module, creates /dev/usb/ symlinks, triggers detection script
+# Integrates with IPCBridge.startPrinterMonitoring() for application notification
+Description=USB Printer Device Handler for %i
+Documentation=file:///home/bot/Air_Leakage_Test/USB_STORAGE_SYSTEMD_INTEGRATION.md
+After=systemd-udevd.service
+Wants=systemd-udevd.service
+# USB printer devices are symlinked to /dev/usb/%i, so use dev-usb-%i.device
+BindsTo=dev-usb-%i.device
+After=dev-usb-%i.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+# Wait a moment for device to be fully initialized
+ExecStartPre=/bin/sleep 0.5
+# Load usblp module if not loaded
+ExecStartPre=/sbin/modprobe usblp 2>/dev/null || true
+# Ensure /dev/usb directory exists
+ExecStartPre=/bin/mkdir -p /dev/usb
+ExecStartPre=/bin/chmod 755 /dev/usb
+# Log the event for monitoring
+ExecStart=/bin/bash -c 'logger -t usb-printer "USB printer device %i detected"'
+# Trigger printer detection script
+ExecStartPost=/bin/bash /home/bot/Air_Leakage_Test/scripts/detect-usb-devices.sh
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=usb-printer
+
+# Cleanup on stop (device removal)
+ExecStop=/bin/bash -c 'logger -t usb-printer "USB printer device %i removed"'
+ExecStopPost=/bin/bash /home/bot/Air_Leakage_Test/scripts/detect-usb-devices.sh
+
+# Don't fail if device doesn't exist
+SuccessExitStatus=0 1
+# Timeout to prevent hanging on slow printer initialization
+TimeoutStartSec=5
+
+[Install]
+WantedBy=multi-user.target
+

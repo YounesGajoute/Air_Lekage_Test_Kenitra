@@ -1,0 +1,38 @@
+[Unit]
+Description=Periodic RTC Time Sync
+Documentation=file:///home/bot/Air_Leakage_Test/services/RTC_POWER_LOSS_SOLUTIONS.md
+# Sync system time to RTC periodically to minimize time loss during power loss
+# This service is triggered by rtc-sync.timer
+
+DefaultDependencies=no
+After=systemd-journald.service
+Before=shutdown.target
+# Check if RTC device exists
+ConditionPathExists=|/dev/rtc
+ConditionPathExists=|/dev/rtc0
+
+[Service]
+Type=oneshot
+RemainAfterExit=no
+# Use periodic sync script
+ExecStart=/home/bot/Air_Leakage_Test/services/rtc-sync-periodic.sh
+# Always succeed - never block system
+SuccessExitStatus=0
+# Timeout to prevent hanging
+TimeoutStartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=rtc-sync
+# Security: minimal restrictions, allow RTC access
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+DeviceAllow=/dev/rtc rw
+DeviceAllow=/dev/rtc0 rw
+DevicePolicy=closed
+ReadWritePaths=/dev
+
+[Install]
+# This service is started by rtc-sync.timer, not directly
+# No WantedBy needed
+

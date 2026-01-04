@@ -1,0 +1,515 @@
+/* ===================================
+   ANDROID-LIKE TOUCH SCROLLING CSS
+   Optimized for natural touch gestures
+   =================================== */
+
+/* CSS Variables for easy customization */
+:root {
+  --scrollbar-width: 64px;
+  --scrollbar-color: #00B2E3;
+  --scrollbar-color-hover: #0088a9;
+  --touch-target-min: 50px;
+  --scrollbar-padding: 25px;
+}
+
+/* ===================================
+   GLOBAL RESET & BASE STYLES
+   =================================== */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  /* Hide cursor on all UI elements (kiosk mode default) */
+  cursor: none !important;
+  /* Ensure pointer events work by default */
+  pointer-events: auto;
+}
+
+html {
+  height: 100%;
+  overflow: hidden;
+  /* CRITICAL: Allow natural scrolling gestures */
+  touch-action: pan-y pan-x;
+  /* Enable momentum scrolling on iOS */
+  -webkit-overflow-scrolling: touch;
+  /* Smooth scrolling behavior */
+  scroll-behavior: smooth;
+  /* Prevent pull-to-refresh but allow scrolling */
+  overscroll-behavior-y: contain;
+  overscroll-behavior-x: none;
+  /* Prevent text selection in kiosk mode */
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  /* Hide cursor on all UI elements */
+  cursor: none !important;
+  /* Ensure pointer events work */
+  pointer-events: auto !important;
+  /* Prevent context menu on long press */
+  -webkit-touch-callout: none;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  height: 100%;
+  overflow: hidden;
+  /* CRITICAL: Enable touch scrolling */
+  touch-action: pan-y pan-x;
+  -webkit-overflow-scrolling: touch;
+  /* Remove tap highlight */
+  -webkit-tap-highlight-color: transparent;
+  /* Prevent text selection in kiosk mode */
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  /* Prevent context menu on long press */
+  -webkit-touch-callout: none;
+  /* Hide cursor on all UI elements */
+  cursor: none !important;
+}
+
+#root {
+  height: 100vh;
+  overflow: hidden;
+  /* IMPORTANT: Allow scrolling within containers */
+  /* Enable touch scrolling */
+  touch-action: pan-y pan-x;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  /* Hide cursor on all UI elements */
+  cursor: none !important;
+  /* Allow scrolling while preventing zoom */
+  pointer-events: auto;
+}
+
+/* ===================================
+   KIOSK MODE (Default - can be toggled)
+   =================================== */
+
+.kiosk-mode,
+.kiosk-mode * {
+  cursor: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+/* Default mode: keep cursor hidden (kiosk mode) */
+body:not(.kiosk-mode) {
+  cursor: none !important;
+}
+
+/* Hide cursor on all pseudo-elements and states */
+*, *::before, *::after, *:hover, *:active, *:focus, *:visited {
+  cursor: none !important;
+}
+
+/* No text selection anywhere - kiosk mode */
+input, textarea, [contenteditable="true"] {
+  -webkit-user-select: none !important;
+  -moz-user-select: none !important;
+  -ms-user-select: none !important;
+  user-select: none !important;
+  /* Hide cursor on all UI elements */
+  cursor: none !important;
+}
+
+/* Hide cursor on all interactive elements */
+button, a, input, textarea, select, [role="button"], [onclick], [tabindex] {
+  cursor: none !important;
+  /* Ensure touch events work on all interactive elements */
+  /* Use manipulation to prevent zoom but allow single-finger panning for scrolling */
+  touch-action: manipulation !important;
+  pointer-events: auto !important;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+.min-h-screen {
+  overflow: hidden;
+  height: 100vh;
+}
+
+/* ===================================
+   TOUCH-FRIENDLY INTERACTIONS
+   =================================== */
+
+/* Touch target sizes - Android Material Design guidelines */
+.touch-target {
+  min-height: 48px;
+  min-width: 48px;
+  padding: 12px 16px;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
+}
+
+.touch-target-lg {
+  min-height: 60px;
+  min-width: 60px;
+  padding: 16px 20px;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
+}
+
+/* Interactive elements */
+button, a, [role="button"], [onclick] {
+  /* Allow tap gestures while preventing double-tap zoom */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
+  /* Ensure minimum touch target */
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Buttons inside scrollable areas should not block scrolling */
+.scrollable-vertical button,
+.scrollable-horizontal button,
+.scrollable-both button,
+.scrollable-container button {
+  /* Allow parent scrolling to work */
+  touch-action: manipulation;
+  /* Ensure buttons are still clickable */
+  pointer-events: auto;
+}
+
+/* ===================================
+   SCROLLING CONTAINERS
+   =================================== */
+
+/* Base scrollable container */
+.scrollable-container,
+.scrollable-area {
+  /* CRITICAL: Enable natural touch scrolling */
+  overflow: auto;
+  touch-action: pan-y pan-x;
+  -webkit-overflow-scrolling: touch;
+  /* Smooth momentum scrolling */
+  scroll-behavior: smooth;
+  /* Contain overscroll to prevent page bounce */
+  overscroll-behavior: contain;
+  /* Prevent scroll chaining on iOS */
+  -webkit-overflow-scrolling: touch;
+  /* Ensure touch events are captured */
+  -webkit-touch-callout: none;
+  /* Prevent text selection during gestures */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Vertical scrolling only */
+.scrollable-vertical {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  /* Allow vertical touch gestures */
+  touch-action: pan-y pan-x !important;
+  -webkit-overflow-scrolling: touch !important;
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+  overscroll-behavior-x: none;
+  /* Ensure touch events are captured */
+  -webkit-touch-callout: none;
+}
+
+/* Horizontal scrolling only */
+.scrollable-horizontal {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  /* Allow horizontal touch gestures */
+  touch-action: pan-x pan-y !important;
+  -webkit-overflow-scrolling: touch !important;
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: none;
+  /* Ensure touch events are captured */
+  -webkit-touch-callout: none;
+}
+
+/* Both directions */
+.scrollable-both {
+  overflow: auto !important;
+  /* Allow all touch gestures */
+  touch-action: pan-x pan-y !important;
+  -webkit-overflow-scrolling: touch !important;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+
+/* ===================================
+   CUSTOM SCROLLBARS (Desktop & Touch)
+   =================================== */
+
+/* Firefox */
+.scrollable-container,
+.scrollable-area,
+.scrollable-vertical,
+.scrollable-horizontal,
+.scrollable-both {
+  scrollbar-width: auto;
+  scrollbar-color: var(--scrollbar-color) #f0f0f0;
+  /* Smooth scrolling */
+  scroll-behavior: smooth;
+  /* Prevent overscroll bounce on touch devices */
+  overscroll-behavior: contain;
+  /* Ensure proper touch scrolling */
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Webkit (Chrome, Safari, Edge) */
+.scrollable-container::-webkit-scrollbar,
+.scrollable-area::-webkit-scrollbar,
+.scrollable-vertical::-webkit-scrollbar,
+.scrollable-horizontal::-webkit-scrollbar,
+.scrollable-both::-webkit-scrollbar {
+  width: var(--scrollbar-width);
+  height: var(--scrollbar-width);
+  /* Ensure scrollbar is always visible for touch interaction */
+  -webkit-appearance: none;
+}
+
+.scrollable-container::-webkit-scrollbar-track,
+.scrollable-area::-webkit-scrollbar-track,
+.scrollable-vertical::-webkit-scrollbar-track,
+.scrollable-horizontal::-webkit-scrollbar-track,
+.scrollable-both::-webkit-scrollbar-track {
+  background: #f0f0f0;
+  border-radius: 32px;
+  border: 5px solid #e0e0e0;
+  margin: 10px 0;
+  /* Ensure track is touchable */
+  -webkit-tap-highlight-color: transparent;
+}
+
+.scrollable-container::-webkit-scrollbar-thumb,
+.scrollable-area::-webkit-scrollbar-thumb,
+.scrollable-vertical::-webkit-scrollbar-thumb,
+.scrollable-horizontal::-webkit-scrollbar-thumb,
+.scrollable-both::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--scrollbar-color) 0%, var(--scrollbar-color-hover) 100%);
+  border-radius: 32px;
+  border: 6px solid #f0f0f0;
+  min-height: 90px;
+  min-width: 90px;
+  transition: all 0.2s ease;
+  /* Ensure thumb is touchable and draggable */
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  /* Improve touch interaction */
+  touch-action: pan-y;
+}
+
+.scrollable-container::-webkit-scrollbar-thumb:hover,
+.scrollable-area::-webkit-scrollbar-thumb:hover,
+.scrollable-vertical::-webkit-scrollbar-thumb:hover,
+.scrollable-horizontal::-webkit-scrollbar-thumb:hover,
+.scrollable-both::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, var(--scrollbar-color-hover) 0%, #0077a0 100%);
+  border: 6px solid #e0e0e0;
+  box-shadow: 0 3px 10px rgba(0, 178, 227, 0.4);
+}
+
+.scrollable-container::-webkit-scrollbar-thumb:active,
+.scrollable-area::-webkit-scrollbar-thumb:active,
+.scrollable-vertical::-webkit-scrollbar-thumb:active,
+.scrollable-horizontal::-webkit-scrollbar-thumb:active,
+.scrollable-both::-webkit-scrollbar-thumb:active {
+  background: linear-gradient(180deg, #0077a0 0%, #006080 100%);
+  box-shadow: 0 2px 6px rgba(0, 178, 227, 0.6);
+  /* Ensure active state works on touch */
+  cursor: grabbing;
+}
+
+.scrollable-container::-webkit-scrollbar-corner,
+.scrollable-area::-webkit-scrollbar-corner,
+.scrollable-vertical::-webkit-scrollbar-corner,
+.scrollable-horizontal::-webkit-scrollbar-corner,
+.scrollable-both::-webkit-scrollbar-corner {
+  background: #f0f0f0;
+}
+
+/* ===================================
+   SETTINGS CONTENT AREA SCROLLBAR
+   =================================== */
+
+.settings-content-area {
+  /* Firefox scrollbar */
+  scrollbar-width: auto;
+  scrollbar-color: var(--scrollbar-color) #f0f0f0;
+  /* Smooth scrolling */
+  scroll-behavior: smooth;
+  /* Add right padding to accommodate larger scrollbar */
+  padding-right: var(--scrollbar-padding);
+  /* Allow touch scrolling */
+  touch-action: pan-y !important;
+  /* Ensure scrolling works */
+  -webkit-overflow-scrolling: touch;
+  /* Prevent overscroll bounce */
+  overscroll-behavior: contain;
+  /* Ensure proper scrolling */
+  overflow-anchor: none;
+}
+
+/* Webkit scrollbar (Chrome, Safari, Edge) */
+.settings-content-area::-webkit-scrollbar {
+  width: var(--scrollbar-width);
+}
+
+.settings-content-area::-webkit-scrollbar-track {
+  background: #f0f0f0;
+  border-radius: 32px;
+  border: 5px solid #e0e0e0;
+  margin: 10px 0;
+}
+
+.settings-content-area::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--scrollbar-color) 0%, var(--scrollbar-color-hover) 100%);
+  border-radius: 32px;
+  border: 6px solid #f0f0f0;
+  min-height: 90px;
+  transition: all 0.2s ease;
+  /* Ensure thumb is always interactive */
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+
+.settings-content-area::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, var(--scrollbar-color-hover) 0%, #0077a0 100%);
+  border: 6px solid #e0e0e0;
+  box-shadow: 0 3px 10px rgba(0, 178, 227, 0.4);
+}
+
+.settings-content-area::-webkit-scrollbar-thumb:active {
+  background: linear-gradient(180deg, #0077a0 0%, #006080 100%);
+  box-shadow: 0 2px 6px rgba(0, 178, 227, 0.6);
+  cursor: grabbing;
+}
+
+/* Scrollbar corner */
+.settings-content-area::-webkit-scrollbar-corner {
+  background: #f0f0f0;
+}
+
+/* ===================================
+   TOUCH DEVICE OPTIMIZATIONS
+   =================================== */
+
+@media (hover: none) and (pointer: coarse) {
+  /* Larger scrollbars on touch devices */
+  .scrollable-container::-webkit-scrollbar,
+  .scrollable-area::-webkit-scrollbar,
+  .scrollable-vertical::-webkit-scrollbar,
+  .scrollable-horizontal::-webkit-scrollbar,
+  .scrollable-both::-webkit-scrollbar {
+    width: 80px;
+    height: 80px;
+  }
+  
+  .scrollable-container::-webkit-scrollbar-thumb,
+  .scrollable-area::-webkit-scrollbar-thumb,
+  .scrollable-vertical::-webkit-scrollbar-thumb,
+  .scrollable-horizontal::-webkit-scrollbar-thumb,
+  .scrollable-both::-webkit-scrollbar-thumb {
+    min-height: 100px;
+    min-width: 100px;
+    border: 5px solid #f0f0f0;
+  }
+  
+  /* Settings area touch optimizations */
+  .settings-content-area::-webkit-scrollbar {
+    width: 80px; /* Slightly larger on touch devices */
+  }
+  
+  .settings-content-area::-webkit-scrollbar-thumb {
+    min-height: 100px; /* Larger minimum size for touch */
+    border: 5px solid #f0f0f0;
+  }
+  
+  /* Ensure all touch targets are large enough */
+  button, a, [role="button"], .touch-target {
+    min-height: 48px;
+    min-width: 48px;
+  }
+}
+
+/* ===================================
+   ANDROID MATERIAL DESIGN RIPPLE
+   (Optional enhancement)
+   =================================== */
+
+.ripple {
+  position: relative;
+  overflow: hidden;
+}
+
+.ripple::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  transform: translate(-50%, -50%);
+  transition: width 0.6s, height 0.6s;
+}
+
+.ripple:active::after {
+  width: 200px;
+  height: 200px;
+}
+
+/* ===================================
+   UTILITY CLASSES
+   =================================== */
+
+/* Prevent text selection when needed */
+.no-select {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+/* Enable text selection */
+.allow-select {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Loading spinner */
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+/* ===================================
+   ACCESSIBILITY
+   =================================== */
+
+/* Focus styles for keyboard navigation */
+:focus-visible {
+  outline: 2px solid var(--scrollbar-color);
+  outline-offset: 2px;
+}
+
+/* Respect user's motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

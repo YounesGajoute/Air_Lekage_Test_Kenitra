@@ -1,0 +1,16 @@
+[Unit]
+Description=Set System Time (Triggered Service)
+# This service is triggered on-demand to set system time
+# It runs as root to allow time setting without sudo
+
+[Service]
+Type=oneshot
+# Run as root to allow time setting
+User=root
+# Execute the time setting script with the datetime as argument
+# The service is called as: systemctl start set-time@'2025-12-05 08:51:00'
+ExecStart=/home/bot/Air_Leakage_Test/services/set-system-time.sh %i
+# Don't fail if script fails (let script handle errors)
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=set-time

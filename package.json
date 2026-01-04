@@ -1,0 +1,90 @@
+{
+  "name": "air-leakage-test-electron",
+  "version": "1.0.0",
+  "description": "Air Leakage Test System - Electron Application",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "start:dev": "bash scripts/start-dev.sh",
+    "start:kiosk": "bash scripts/start-kiosk-dev.sh",
+    "start:kiosk:dev": "bash scripts/start-kiosk-dev.sh",
+    "dev:kiosk": "bash scripts/start-kiosk-dev.sh",
+    "start:prod": "bash scripts/start-prod.sh",
+    "start:kiosk:prod": "bash scripts/start-kiosk-prod.sh",
+    "dev": "concurrently \"npm run dev:main\" \"npm run dev:renderer\"",
+    "dev:main": "tsc -w -p tsconfig.main.json",
+    "dev:renderer": "cd frontend && npm run dev",
+    "dev:all": "npm run build:main && bash -c 'export DISPLAY=${DISPLAY:-:0} && export KIOSK_MODE=${KIOSK_MODE:-true}; concurrently -k \"npm run dev:main\" \"npm run dev:renderer\" \"wait-on http://localhost:5174 && npm start\"'",
+    "build": "npm run build:main && npm run build:renderer && npm run check:udev-rules",
+    "check:udev-rules": "bash scripts/check_udev_rules.sh",
+    "check:printer-permissions": "bash scripts/check_printer_permissions.sh",
+    "build:main": "npm run generate:config && tsc -p tsconfig.main.json && npm run copy:config && npm run copy:scripts && npm run copy:services",
+    "generate:config": "node scripts/generate-config-constants.js",
+    "copy:config": "mkdir -p dist/config && echo 'Copying config files...' && if ls config/*.json 1>/dev/null 2>&1; then cp config/*.json dist/config/ && echo \"  ✓ Copied $(ls -1 config/*.json 2>/dev/null | wc -l) config file(s)\"; else echo '  ⚠️  No JSON config files found (optional)'; fi",
+    "copy:scripts": "mkdir -p dist/scripts && echo 'Copying scripts...' && for f in scripts/ethercat_bridge.py scripts/ethercat_bridge_sudo.sh scripts/ethercat_interface_up.sh scripts/gpio_bridge.py scripts/gpio_manager.py scripts/setup_printer_permissions.sh scripts/setup_udev_rules.sh scripts/fix-printer-device.sh; do if [ -f \"$f\" ]; then cp \"$f\" dist/scripts/ && chmod +x \"dist/scripts/$(basename \"$f\")\" 2>/dev/null && echo \"  ✓ $(basename \"$f\")\"; else echo \"  ⚠️  $(basename \"$f\") not found (optional)\"; fi; done",
+    "copy:services": "mkdir -p dist/services && echo 'Copying udev rules...' && if ls services/*.rules 1>/dev/null 2>&1; then for f in services/*.rules; do if [ -f \"$f\" ]; then cp \"$f\" dist/services/ && echo \"  ✓ $(basename \"$f\")\"; fi; done; else echo '  ⚠️  No udev rules files found (optional)'; fi",
+    "build:renderer": "cd frontend && npm run build",
+    "build:check": "cd frontend && npm run build:check",
+    "type-check": "cd frontend && npm run type-check",
+    "type-check:main": "tsc --noEmit -p tsconfig.main.json",
+    "package": "electron-builder",
+    "start": "bash -c 'export DISPLAY=${DISPLAY:-:0} && export KIOSK_MODE=${KIOSK_MODE:-true} && NODE_ENV=development electron .'",
+    "start:electron": "bash -c 'export DISPLAY=${DISPLAY:-:0} && NODE_ENV=production electron .'",
+    "start:no-kiosk": "bash -c 'export DISPLAY=${DISPLAY:-:0} && KIOSK_MODE=false NODE_ENV=development electron .'",
+    "postinstall": "electron-builder install-app-deps",
+    "rebuild": "electron-builder install-app-deps",
+    "electron": "electron .",
+    "test:pressure": "bash run_pressure_test.sh",
+    "test:pressure:all": "bash run_pressure_test.sh all",
+    "test:pressure:channel": "bash run_pressure_test.sh channel",
+    "test:pressure:monitor": "bash run_pressure_test.sh monitor"
+  },
+  "dependencies": {
+    "better-sqlite3": "^9.0.0",
+    "exceljs": "^4.4.0",
+    "framer-motion": "^12.23.24",
+    "i2c-bus": "^5.2.3",
+    "onoff": "^6.0.3",
+    "serialport": "^12.0.0",
+    "ts-node": "^10.9.2",
+    "usb-detection": "^4.14.2"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^3.7.2",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/i2c-bus": "^5.1.2",
+    "@types/node": "^20.19.24",
+    "baseline-browser-mapping": "^2.9.11",
+    "concurrently": "^8.0.0",
+    "electron": "30.5.1",
+    "electron-builder": "^24.0.0",
+    "typescript": "^5.9.3",
+    "wait-on": "^7.2.0"
+  },
+  "build": {
+    "npmRebuild": true,
+    "buildDependenciesFromSource": true,
+    "nodeGypRebuild": true,
+    "electronCompile": true,
+    "appId": "com.techmac.airleakagetest",
+    "productName": "Air Leakage Test System",
+    "directories": {
+      "output": "dist-electron"
+    },
+    "files": [
+      "dist/**/*",
+      "frontend/dist/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    }
+  }
+}

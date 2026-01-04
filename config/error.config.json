@@ -1,0 +1,2496 @@
+{
+  "error_config": {
+    "description": "Comprehensive Error Configuration for Air Leakage Test System Production Environment",
+    "version": "1.5.0",
+    "last_updated": "2024-12-19",
+    "changelog": {
+      "1.5.0": {
+        "date": "2024-12-19",
+        "changes": [
+          "Fixed missing EtherCAT error codes (HW_021, HW_022, HW_023) - critical for error detection",
+          "Updated match_patterns to use literal strings (not regex) for proper error matching",
+          "Enhanced EtherCAT error definitions with comprehensive troubleshooting steps",
+          "Fixed total error counts: 63 total errors, 23 hardware errors"
+        ]
+      },
+      "1.4.0": {
+        "date": "2024-12-19",
+        "changes": [
+          "Added Communication with the IO module error codes (HW_011 through HW_020)",
+          "Added EtherCAT error codes (HW_021 through HW_023)",
+          "Added error types: COMMUNICATION_IO_MODULE_INIT_FAILED, COMMUNICATION_IO_MODULE_CONNECTION_LOST, COMMUNICATION_IO_MODULE_SEQUENCE_COLLISION, COMMUNICATION_IO_MODULE_BUFFER_OVERFLOW, COMMUNICATION_IO_MODULE_PROTOCOL_ERROR, COMMUNICATION_IO_MODULE_COMMAND_TIMEOUT, COMMUNICATION_IO_MODULE_INPUT_VALIDATION_ERROR, COMMUNICATION_IO_MODULE_STATE_DESYNC, COMMUNICATION_IO_MODULE_RECONNECTION_FAILED, COMMUNICATION_IO_MODULE_PARSE_ERROR, ETHERCAT_INIT_FAILED, ETHERCAT_CONNECTION_LOST, ETHERCAT_TOO_MANY_PENDING",
+          "Enhanced error definitions with error_message_format, display_message_format, and match_patterns",
+          "Updated error code reference summary (total errors: 63, hardware errors: 23)"
+        ]
+      },
+      "1.3.0": {
+        "date": "2024-12-19",
+        "changes": [
+          "Added comprehensive error code listing (TEST_001 through TEST_025)",
+          "Added missing error types: INVALID_PRESSURE_TOLERANCE, INVALID_PRESSURE_THRESHOLD, STABILIZATION_INITIALIZATION_ERROR, TESTING_PHASE_ERROR, EMPTYING_PHASE_ERROR, INVALID_FINAL_PRESSURE_READING, GPIO_BUTTON_ERROR, PHASE_INITIALIZATION_ERROR, CONFIGURATION_VALIDATION_ERROR",
+          "Enhanced all error definitions with complete error_message_format and display_message_format",
+          "Added match_patterns for all new error types",
+          "Updated error code reference documentation"
+        ]
+      },
+      "1.2.0": {
+        "date": "2024-12-19",
+        "changes": [
+          "Added error_message_format and display_message_format for all test execution errors",
+          "Added example_messages showing backend and frontend formats",
+          "Added ui_display section with StatusControl configuration",
+          "Added STABILITY_CHECK_ERROR error type",
+          "Enhanced error messages to include chamber numbers and variation values"
+        ]
+      },
+      "1.1.0": {
+        "date": "2024-12-19",
+        "changes": [
+          "Updated stability variation threshold from 9 mbar to 20 mbar"
+        ]
+      }
+    },
+    
+    "error_categories": {
+      "test_execution": {
+        "description": "Errors related to test workflow execution",
+        "errors": {
+          "FILL_TIMEOUT": {
+            "code": "TEST_001",
+            "severity": "high",
+            "message": "Fill timeout exceeded",
+            "description": "Chamber failed to reach target pressure within the specified fill timeout period",
+            "error_message_format": "Fill timeout exceeded ({timeout}s) for chambers: {chambers}",
+            "display_message_format": "Filling error: Chamber {chamber} timeout ({timeout}s)",
+            "example_messages": {
+              "backend": "Fill timeout exceeded (30s) for chambers: 2",
+              "frontend_main": "Filling error: Chamber 2 timeout (30s)",
+              "frontend_status": "Fill timeout: Chambers 2 failed to reach target"
+            },
+            "match_patterns": [
+              "fill timeout exceeded",
+              "fill timeout:",
+              "fill timeout"
+            ],
+            "timeout_seconds": {
+              "normal": 30,
+              "fast_mode": 25,
+              "configurable": true
+            },
+            "recovery": {
+              "action": "auto_empty",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Filling error: Chamber {chamber} timeout",
+                "status_message": "Fill error: {error_details}",
+                "color": "red",
+                "show_during_phase": ["FILLING", "COMPLETE"]
+              }
+            },
+            "possible_causes": [
+              "Inlet valve malfunction",
+              "Insufficient air supply pressure",
+              "Chamber leak",
+              "Pressure sensor reading incorrectly",
+              "Valve control GPIO failure"
+            ],
+            "troubleshooting": [
+              "Check inlet valve operation",
+              "Verify air supply pressure",
+              "Inspect chamber for leaks",
+              "Test pressure sensor readings",
+              "Check GPIO valve control signals"
+            ]
+          },
+          "REGULATION_TIMEOUT": {
+            "code": "TEST_002",
+            "severity": "high",
+            "message": "Regulation timeout exceeded",
+            "description": "Chamber failed to stabilize pressure within tolerance during regulation phase",
+            "error_message_format": "Regulation timeout exceeded ({timeout}s) for chambers: {chambers}",
+            "display_message_format": "Regulation error: Chamber {chamber} timeout ({timeout}s)",
+            "example_messages": {
+              "backend": "Regulation timeout exceeded (30s) for chambers: 2",
+              "frontend_main": "Regulation error: Chamber 2 timeout (30s)",
+              "frontend_status": "Regulation timeout: Chambers 2 failed to stabilize"
+            },
+            "match_patterns": [
+              "regulation timeout exceeded",
+              "regulation timeout:",
+              "regulation timeout"
+            ],
+            "timeout_seconds": {
+              "normal": 30,
+              "fast_mode": 25,
+              "configurable": true
+            },
+            "recovery": {
+              "action": "auto_empty",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Regulation error: Chamber {chamber} {error_details}",
+                "status_message": "Regulation error: {error_details}",
+                "color": "red",
+                "show_during_phase": ["REGULATING", "COMPLETE"]
+              }
+            },
+            "possible_causes": [
+              "Valve control system malfunction",
+              "Pressure sensor drift",
+              "Chamber leak",
+              "Regulation algorithm parameters incorrect",
+              "Hardware communication failure"
+            ],
+            "troubleshooting": [
+              "Check valve control system",
+              "Calibrate pressure sensors",
+              "Inspect chamber seals",
+              "Review regulation parameters",
+              "Test hardware communication"
+            ]
+          },
+          "STABILITY_FAILURE": {
+            "code": "TEST_003",
+            "severity": "high",
+            "message": "Stability variation threshold exceeded",
+            "description": "Pressure variation during stabilization phase exceeded acceptable threshold",
+            "error_message_format": "Stability variation {variation} mbar > {threshold} mbar",
+            "display_message_format": "Stability error: Chamber {chamber} variation {variation} mbar",
+            "example_messages": {
+              "backend": "Stability variation 35.0 mbar > 20 mbar",
+              "frontend_main": "Stability error: Chamber 3 variation 35.0 mbar",
+              "frontend_status": "Stability variation 35.0 mbar > 20 mbar"
+            },
+            "match_patterns": [
+              "stability variation",
+              "stability failure",
+              "stability check error"
+            ],
+            "threshold_mbar": {
+              "default": 20,
+              "configurable": true,
+              "note": "Changed from 9 mbar to 20 mbar, now configurable via settings"
+            },
+            "recovery": {
+              "action": "complete_test_with_failure",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "Chamber leak",
+              "Valve not fully closed",
+              "Pressure sensor noise",
+              "Environmental temperature changes",
+              "System vibration"
+            ],
+            "troubleshooting": [
+              "Inspect chamber for leaks",
+              "Verify valve closure",
+              "Check pressure sensor calibration",
+              "Monitor environmental conditions",
+              "Check system mounting"
+            ],
+            "ui_display": {
+              "status_control": {
+                "main_message": "Stability error: Chamber {chamber} variation {variation} mbar",
+                "status_message": "Stability variation {variation} mbar > {threshold} mbar",
+                "color": "red",
+                "show_during_phase": ["STABILIZING", "COMPLETE"]
+              }
+            }
+          },
+          "STABILITY_CHECK_ERROR": {
+            "code": "TEST_016",
+            "severity": "high",
+            "message": "Stability check error",
+            "description": "Error occurred during stability check phase",
+            "error_message_format": "Stability check error: {error_details}",
+            "display_message_format": "Stability error: Chamber {chamber} {error_details}",
+            "match_patterns": [
+              "stability check error",
+              "invalid pressure reading during stability check"
+            ],
+            "recovery": {
+              "action": "complete_test_with_failure",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "Pressure sensor read error during stability check",
+              "Invalid pressure reading",
+              "Hardware communication failure"
+            ],
+            "troubleshooting": [
+              "Check pressure sensor connection",
+              "Verify I2C communication",
+              "Test sensor readings",
+              "Review hardware status"
+            ]
+          },
+          "PRESSURE_BELOW_THRESHOLD": {
+            "code": "TEST_004",
+            "severity": "medium",
+            "message": "Pressure below threshold during test",
+            "description": "Chamber pressure dropped below failure threshold during test phase",
+            "error_message_format": "Pressure below threshold ({current} < {threshold})",
+            "display_message_format": "Test error: Chamber {chamber} pressure below threshold",
+            "example_messages": {
+              "backend": "Pressure below threshold (35.0 < 220.0)",
+              "frontend_main": "Test error: Chamber 3 pressure below threshold",
+              "frontend_status": "Chamber 3 failed: pressure below threshold"
+            },
+            "match_patterns": [
+              "pressure below threshold",
+              "failed: pressure below threshold"
+            ],
+            "recovery": {
+              "action": "continue_test",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true,
+              "mark_as_failed": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Test error: Chamber {chamber} {error_details}",
+                "status_message": "Pressure below threshold ({current} < {threshold})",
+                "color": "red",
+                "show_during_phase": ["TESTING", "COMPLETE"]
+              }
+            },
+            "possible_causes": [
+              "Chamber leak detected",
+              "Valve leakage",
+              "Test part failure",
+              "Pressure sensor reading error"
+            ],
+            "troubleshooting": [
+              "Inspect test part for leaks",
+              "Check valve seals",
+              "Verify pressure sensor accuracy",
+              "Review test part specifications"
+            ]
+          },
+          "TEST_ALREADY_RUNNING": {
+            "code": "TEST_005",
+            "severity": "low",
+            "message": "Test is already running",
+            "description": "Attempted to start a new test while another test is in progress",
+            "recovery": {
+              "action": "reject_request",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": false
+            }
+          },
+          "NO_CHAMBERS_ENABLED": {
+            "code": "TEST_006",
+            "severity": "medium",
+            "message": "No chambers enabled for testing",
+            "description": "Test start requested but no chambers were configured as enabled",
+            "recovery": {
+              "action": "reject_request",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": false
+            }
+          },
+          "TEST_STOPPED": {
+            "code": "TEST_007",
+            "severity": "low",
+            "message": "Test stopped by operator",
+            "description": "Test was manually stopped by operator via stop button or UI",
+            "recovery": {
+              "action": "safe_shutdown",
+              "retry": false,
+              "notify_operator": false,
+              "log_to_database": true
+            }
+          },
+          "REFERENCE_NOT_FOUND": {
+            "code": "TEST_008",
+            "severity": "medium",
+            "message": "Reference not found",
+            "description": "Requested reference profile does not exist in database",
+            "recovery": {
+              "action": "reject_request",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": false
+            }
+          },
+          "REFERENCE_ID_REQUIRED": {
+            "code": "TEST_009",
+            "severity": "medium",
+            "message": "Reference mode requires a reference identifier",
+            "description": "Reference or sequential test mode selected but no reference ID provided",
+            "recovery": {
+              "action": "reject_request",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": false
+            }
+          },
+          "FILL_VALVE_CONTROL_ERROR": {
+            "code": "TEST_010",
+            "severity": "high",
+            "message": "Valve control error during fill phase",
+            "description": "Failed to control inlet/outlet valve during filling phase",
+            "error_message_format": "Valve control error: {error_details}",
+            "display_message_format": "Valve error: Chamber {chamber} {error_details}",
+            "example_messages": {
+              "backend": "Valve control error: GPIO pin access failed",
+              "frontend_main": "Valve error: Chamber 1 GPIO pin access failed",
+              "frontend_status": "Valve control error: GPIO pin access failed"
+            },
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": true,
+              "retry_attempts": 2,
+              "notify_operator": true,
+              "log_to_database": true,
+              "mark_chamber_failed": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Valve error: Chamber {chamber} {error_details}",
+                "status_message": "Valve control error: {error_details}",
+                "color": "red",
+                "show_during_phase": ["FILLING", "COMPLETE"]
+              }
+            },
+            "possible_causes": [
+              "Inlet valve hardware failure",
+              "GPIO control signal failure",
+              "Valve controller malfunction",
+              "Wiring issue"
+            ],
+            "troubleshooting": [
+              "Check inlet valve operation",
+              "Verify GPIO pin status",
+              "Test valve controller",
+              "Inspect valve wiring"
+            ]
+          },
+          "REGULATION_VALVE_CONTROL_ERROR": {
+            "code": "TEST_011",
+            "severity": "high",
+            "message": "Valve control error during regulation phase",
+            "description": "Failed to control inlet/outlet valve during regulation phase",
+            "error_message_format": "Regulation valve error: {error_details}",
+            "display_message_format": "Regulation error: Chamber {chamber} {error_details}",
+            "example_messages": {
+              "backend": "Regulation valve error: GPIO pin access failed",
+              "frontend_main": "Regulation error: Chamber 2 GPIO pin access failed",
+              "frontend_status": "Regulation valve error: GPIO pin access failed"
+            },
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": true,
+              "retry_attempts": 2,
+              "notify_operator": true,
+              "log_to_database": true,
+              "mark_chamber_failed": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Regulation error: Chamber {chamber} {error_details}",
+                "status_message": "Regulation valve error: {error_details}",
+                "color": "red",
+                "show_during_phase": ["REGULATING", "COMPLETE"]
+              }
+            },
+            "possible_causes": [
+              "Valve hardware failure",
+              "GPIO control signal failure",
+              "Valve controller malfunction",
+              "Pulse timing issue"
+            ],
+            "troubleshooting": [
+              "Check valve operation",
+              "Verify GPIO pin status",
+              "Test valve controller",
+              "Review pulse timing parameters"
+            ]
+          },
+          "INVALID_PRESSURE_READING": {
+            "code": "TEST_012",
+            "severity": "medium",
+            "message": "Invalid pressure reading detected",
+            "description": "Pressure sensor returned invalid value (NaN, negative, or non-numeric)",
+            "recovery": {
+              "action": "use_last_known_value",
+              "retry": false,
+              "notify_operator": false,
+              "log_to_database": false,
+              "max_consecutive_invalid": 5
+            },
+            "possible_causes": [
+              "Pressure sensor communication error",
+              "Sensor malfunction",
+              "I2C bus interference",
+              "ADC conversion error"
+            ],
+            "troubleshooting": [
+              "Check pressure sensor connection",
+              "Verify I2C communication",
+              "Test sensor readings",
+              "Check for electrical interference"
+            ]
+          },
+          "PRESSURE_READ_ERROR_DURING_PHASE": {
+            "code": "TEST_013",
+            "severity": "high",
+            "message": "Failed to read pressure during test phase",
+            "description": "Error reading pressure from sensor during active test phase",
+            "recovery": {
+              "action": "retry_read",
+              "retry": true,
+              "retry_attempts": 3,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "I2C communication failure",
+              "Sensor disconnected",
+              "Hardware communication error",
+              "Sensor timeout"
+            ],
+            "troubleshooting": [
+              "Check I2C bus status",
+              "Verify sensor connection",
+              "Test hardware communication",
+              "Review sensor timeout settings"
+            ]
+          },
+          "EMPTYING_VALVE_CONTROL_ERROR": {
+            "code": "TEST_014",
+            "severity": "medium",
+            "message": "Valve control error during emptying phase",
+            "description": "Failed to control outlet valve during emptying phase",
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": true,
+              "retry_attempts": 2,
+              "notify_operator": false,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "Outlet valve hardware failure",
+              "GPIO control signal failure",
+              "Valve controller malfunction"
+            ],
+            "troubleshooting": [
+              "Check outlet valve operation",
+              "Verify GPIO pin status",
+              "Test valve controller"
+            ]
+          },
+          "CHAMBER_INDIVIDUAL_FAILURE": {
+            "code": "TEST_015",
+            "severity": "medium",
+            "message": "Individual chamber failure during test",
+            "description": "One or more chambers failed during test phase, but test continues with remaining chambers",
+            "error_message_format": "Chamber {chamber} failure: {error_details}",
+            "display_message_format": "Chamber {chamber} failed: {error_details}",
+            "example_messages": {
+              "backend": "Chamber 2 failure: Pressure below threshold",
+              "frontend_main": "Chamber 2 failed: Pressure below threshold",
+              "frontend_status": "Chamber 2 individual failure detected"
+            },
+            "match_patterns": [
+              "chamber.*failure",
+              "individual chamber failure",
+              "chamber.*failed"
+            ],
+            "recovery": {
+              "action": "continue_with_other_chambers",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true,
+              "mark_chamber_failed": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Chamber {chamber} failed: {error_details}",
+                "status_message": "Individual chamber failure detected",
+                "color": "orange",
+                "show_during_phase": ["TESTING", "COMPLETE"]
+              }
+            },
+            "possible_causes": [
+              "Chamber-specific hardware failure",
+              "Chamber leak",
+              "Chamber-specific sensor error",
+              "Chamber valve failure"
+            ],
+            "troubleshooting": [
+              "Identify failed chamber(s)",
+              "Check chamber-specific hardware",
+              "Inspect chamber for leaks",
+              "Test chamber sensors and valves"
+            ]
+          },
+          "INVALID_PRESSURE_TOLERANCE": {
+            "code": "TEST_017",
+            "severity": "high",
+            "message": "Invalid pressure tolerance configuration",
+            "description": "Pressure tolerance is required for FILLING phase but is not set or invalid",
+            "error_message_format": "Chamber {chamber}: pressure_tolerance is required for FILLING phase but is not set",
+            "display_message_format": "Configuration error: Chamber {chamber} pressure tolerance not set",
+            "example_messages": {
+              "backend": "Chamber 1: pressure_tolerance is required for FILLING phase but is not set",
+              "frontend_main": "Configuration error: Chamber 1 pressure tolerance not set",
+              "frontend_status": "Invalid pressure tolerance configuration"
+            },
+            "match_patterns": [
+              "pressure_tolerance.*required",
+              "pressure tolerance.*not set",
+              "invalid.*pressure.*tolerance"
+            ],
+            "recovery": {
+              "action": "reject_request",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Configuration error: Chamber {chamber} pressure tolerance not set",
+                "status_message": "Invalid pressure tolerance configuration",
+                "color": "red",
+                "show_during_phase": ["FILLING", "ERROR"]
+              }
+            },
+            "possible_causes": [
+              "Chamber configuration missing pressure_tolerance",
+              "Database configuration error",
+              "Reference profile missing tolerance value",
+              "Settings validation failure"
+            ],
+            "troubleshooting": [
+              "Check chamber configuration in database",
+              "Verify reference profile settings",
+              "Review system settings",
+              "Validate configuration before test start"
+            ]
+          },
+          "INVALID_PRESSURE_THRESHOLD": {
+            "code": "TEST_018",
+            "severity": "high",
+            "message": "Invalid pressure threshold configuration",
+            "description": "Pressure threshold is required for TESTING phase but is not set or invalid",
+            "error_message_format": "Chamber {chamber}: pressure_threshold is required for TESTING phase but is not set",
+            "display_message_format": "Configuration error: Chamber {chamber} pressure threshold not set",
+            "example_messages": {
+              "backend": "Chamber 2: pressure_threshold is required for TESTING phase but is not set",
+              "frontend_main": "Configuration error: Chamber 2 pressure threshold not set",
+              "frontend_status": "Invalid pressure threshold configuration"
+            },
+            "match_patterns": [
+              "pressure_threshold.*required",
+              "pressure threshold.*not set",
+              "invalid.*pressure.*threshold"
+            ],
+            "recovery": {
+              "action": "reject_request",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Configuration error: Chamber {chamber} pressure threshold not set",
+                "status_message": "Invalid pressure threshold configuration",
+                "color": "red",
+                "show_during_phase": ["TESTING", "ERROR"]
+              }
+            },
+            "possible_causes": [
+              "Chamber configuration missing pressure_threshold",
+              "Database configuration error",
+              "Reference profile missing threshold value",
+              "Settings validation failure"
+            ],
+            "troubleshooting": [
+              "Check chamber configuration in database",
+              "Verify reference profile settings",
+              "Review system settings",
+              "Validate configuration before test start"
+            ]
+          },
+          "STABILIZATION_INITIALIZATION_ERROR": {
+            "code": "TEST_019",
+            "severity": "high",
+            "message": "Stabilization initialization error",
+            "description": "Error occurred while initializing stabilization phase for chamber",
+            "error_message_format": "Stabilization initialization error: {error_details}",
+            "display_message_format": "Stabilization error: Chamber {chamber} initialization failed",
+            "example_messages": {
+              "backend": "Stabilization initialization error: Failed to reset pressure readings",
+              "frontend_main": "Stabilization error: Chamber 1 initialization failed",
+              "frontend_status": "Stabilization initialization error"
+            },
+            "match_patterns": [
+              "stabilization initialization error",
+              "stabilization.*initialization.*failed",
+              "failed to initialize stabilization"
+            ],
+            "recovery": {
+              "action": "complete_test_with_failure",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Stabilization error: Chamber {chamber} initialization failed",
+                "status_message": "Stabilization initialization error: {error_details}",
+                "color": "red",
+                "show_during_phase": ["STABILIZING", "COMPLETE"]
+              }
+            },
+            "possible_causes": [
+              "State management error",
+              "Pressure readings array initialization failure",
+              "Chamber state corruption",
+              "Memory allocation error"
+            ],
+            "troubleshooting": [
+              "Check chamber state integrity",
+              "Verify pressure readings array",
+              "Review system memory",
+              "Restart test if persistent"
+            ]
+          },
+          "TESTING_PHASE_ERROR": {
+            "code": "TEST_020",
+            "severity": "high",
+            "message": "Testing phase error",
+            "description": "General error occurred during testing phase",
+            "error_message_format": "Testing phase error: {error_details}",
+            "display_message_format": "Test error: {error_details}",
+            "example_messages": {
+              "backend": "Testing phase error: Failed to read final test pressures",
+              "frontend_main": "Test error: Failed to read final test pressures",
+              "frontend_status": "Testing phase error detected"
+            },
+            "match_patterns": [
+              "testing phase error",
+              "test phase error",
+              "error.*during.*test",
+              "failed.*during.*testing"
+            ],
+            "recovery": {
+              "action": "complete_test_with_failure",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Test error: {error_details}",
+                "status_message": "Testing phase error: {error_details}",
+                "color": "red",
+                "show_during_phase": ["TESTING", "COMPLETE"]
+              }
+            },
+            "possible_causes": [
+              "Pressure sensor read failure",
+              "Hardware communication error",
+              "State management error",
+              "Unexpected system error"
+            ],
+            "troubleshooting": [
+              "Check pressure sensor connection",
+              "Verify hardware communication",
+              "Review system logs",
+              "Inspect chamber state"
+            ]
+          },
+          "EMPTYING_PHASE_ERROR": {
+            "code": "TEST_021",
+            "severity": "medium",
+            "message": "Emptying phase error",
+            "description": "General error occurred during emptying phase",
+            "error_message_format": "Emptying phase error: {error_details}",
+            "display_message_format": "Emptying error: {error_details}",
+            "example_messages": {
+              "backend": "Emptying phase error: Failed to close valves on error",
+              "frontend_main": "Emptying error: Failed to close valves",
+              "frontend_status": "Emptying phase error detected"
+            },
+            "match_patterns": [
+              "emptying phase error",
+              "error.*during.*emptying",
+              "failed.*during.*emptying"
+            ],
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": true,
+              "retry_attempts": 2,
+              "notify_operator": false,
+              "log_to_database": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Emptying error: {error_details}",
+                "status_message": "Emptying phase error: {error_details}",
+                "color": "orange",
+                "show_during_phase": ["EMPTYING", "COMPLETE"]
+              }
+            },
+            "possible_causes": [
+              "Valve control failure",
+              "Pressure sensor read error",
+              "Timeout during emptying",
+              "Hardware communication error"
+            ],
+            "troubleshooting": [
+              "Check valve operation",
+              "Verify pressure sensor",
+              "Review emptying timeout settings",
+              "Test hardware communication"
+            ]
+          },
+          "INVALID_FINAL_PRESSURE_READING": {
+            "code": "TEST_022",
+            "severity": "high",
+            "message": "Invalid final pressure reading",
+            "description": "Final pressure reading is invalid (NaN, negative, or non-numeric) during phase completion",
+            "error_message_format": "Invalid final pressure reading: {error_details}",
+            "display_message_format": "Error: Chamber {chamber} invalid final pressure reading",
+            "example_messages": {
+              "backend": "Invalid final pressure reading: NaN detected",
+              "frontend_main": "Error: Chamber 1 invalid final pressure reading",
+              "frontend_status": "Invalid final pressure reading detected"
+            },
+            "match_patterns": [
+              "invalid final pressure reading",
+              "invalid.*final.*pressure",
+              "final pressure.*invalid"
+            ],
+            "recovery": {
+              "action": "complete_test_with_failure",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Error: Chamber {chamber} invalid final pressure reading",
+                "status_message": "Invalid final pressure reading: {error_details}",
+                "color": "red",
+                "show_during_phase": ["STABILIZING", "TESTING", "COMPLETE"]
+              }
+            },
+            "possible_causes": [
+              "Pressure sensor read error at phase end",
+              "ADC conversion failure",
+              "I2C communication error",
+              "Sensor malfunction"
+            ],
+            "troubleshooting": [
+              "Check pressure sensor connection",
+              "Verify I2C communication",
+              "Test sensor readings",
+              "Review ADC conversion settings"
+            ]
+          },
+          "GPIO_BUTTON_ERROR": {
+            "code": "TEST_023",
+            "severity": "low",
+            "message": "GPIO button error",
+            "description": "Error occurred while handling GPIO button press (start/stop button)",
+            "error_message_format": "GPIO {button} button failed: {error_details}",
+            "display_message_format": "Hardware button error: {error_details}",
+            "example_messages": {
+              "backend": "GPIO START button failed: Test start returned false",
+              "frontend_main": "Hardware button error: Test start failed",
+              "frontend_status": "GPIO button error detected"
+            },
+            "match_patterns": [
+              "gpio.*button.*failed",
+              "gpio.*button.*error",
+              "hardware button.*error"
+            ],
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": false,
+              "notify_operator": false,
+              "log_to_database": false
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Hardware button error: {error_details}",
+                "status_message": "GPIO button error: {error_details}",
+                "color": "orange",
+                "show_during_phase": ["IDLE", "ERROR"]
+              }
+            },
+            "possible_causes": [
+              "Button monitoring initialization failure",
+              "GPIO pin access error",
+              "Test start/stop validation failure",
+              "Hardware communication error"
+            ],
+            "troubleshooting": [
+              "Check GPIO pin configuration",
+              "Verify button monitoring status",
+              "Test GPIO hardware",
+              "Review button press handling"
+            ]
+          },
+          "PHASE_INITIALIZATION_ERROR": {
+            "code": "TEST_024",
+            "severity": "high",
+            "message": "Phase initialization error",
+            "description": "Error occurred while initializing a test phase (filling, regulation, stabilization, testing, emptying)",
+            "error_message_format": "{phase} initialization error: {error_details}",
+            "display_message_format": "{phase} error: Initialization failed",
+            "example_messages": {
+              "backend": "Regulation initialization error: Failed to reset stability counter",
+              "frontend_main": "Regulation error: Initialization failed",
+              "frontend_status": "Phase initialization error"
+            },
+            "match_patterns": [
+              "initialization error",
+              ".*initialization.*failed",
+              "failed to initialize.*phase"
+            ],
+            "recovery": {
+              "action": "complete_test_with_failure",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "{phase} error: Initialization failed",
+                "status_message": "{phase} initialization error: {error_details}",
+                "color": "red",
+                "show_during_phase": ["FILLING", "REGULATING", "STABILIZING", "TESTING", "EMPTYING", "COMPLETE"]
+              }
+            },
+            "possible_causes": [
+              "State management error",
+              "Chamber state corruption",
+              "Memory allocation failure",
+              "Configuration error"
+            ],
+            "troubleshooting": [
+              "Check chamber state integrity",
+              "Verify phase configuration",
+              "Review system memory",
+              "Restart test if persistent"
+            ]
+          },
+          "CONFIGURATION_VALIDATION_ERROR": {
+            "code": "TEST_025",
+            "severity": "high",
+            "message": "Configuration validation error",
+            "description": "Test configuration validation failed (chamber settings, pressure values, timeouts, etc.)",
+            "error_message_format": "Configuration validation error: {error_details}",
+            "display_message_format": "Configuration error: {error_details}",
+            "example_messages": {
+              "backend": "Configuration validation error: Invalid chamber pressure target",
+              "frontend_main": "Configuration error: Invalid chamber pressure target",
+              "frontend_status": "Configuration validation error"
+            },
+            "match_patterns": [
+              "configuration validation error",
+              "invalid.*configuration",
+              "configuration.*invalid",
+              "validation.*failed"
+            ],
+            "recovery": {
+              "action": "reject_request",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "ui_display": {
+              "status_control": {
+                "main_message": "Configuration error: {error_details}",
+                "status_message": "Configuration validation error: {error_details}",
+                "color": "red",
+                "show_during_phase": ["IDLE", "ERROR"]
+              }
+            },
+            "possible_causes": [
+              "Invalid pressure target value",
+              "Invalid pressure threshold value",
+              "Invalid pressure tolerance value",
+              "Invalid timeout configuration",
+              "Chamber configuration mismatch"
+            ],
+            "troubleshooting": [
+              "Check chamber configuration in database",
+              "Verify reference profile settings",
+              "Review system settings",
+              "Validate all configuration values before test start"
+            ]
+          }
+        }
+      },
+      
+      "hardware": {
+        "description": "Errors related to hardware initialization and operation",
+        "errors": {
+          "GPIO_INIT_FAILED": {
+            "code": "HW_001",
+            "severity": "critical",
+            "message": "GPIO initialization failed",
+            "description": "Failed to initialize GPIO manager using all available methods (GPIO library, system file interface)",
+            "recovery": {
+              "action": "fallback_to_mock",
+              "retry": true,
+              "retry_attempts": 3,
+              "retry_delay_seconds": 5,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "GPIO hardware failure",
+              "GPIO permissions not set (user not in gpio group)",
+              "GPIO device not available",
+              "GPIO library tools not installed",
+              "System running on unsupported hardware"
+            ],
+            "troubleshooting": [
+              "Check GPIO permissions: groups | grep gpio",
+              "Verify GPIO device exists",
+              "Test GPIO access",
+              "Install GPIO library tools",
+              "Add user to gpio group: sudo usermod -a -G gpio $USER"
+            ],
+            "fallback_modes": [
+              "mock_gpio",
+              "sysfs_fallback"
+            ]
+          },
+          "GPIO_PIN_ACCESS_FAILED": {
+            "code": "HW_002",
+            "severity": "high",
+            "message": "GPIO pin access failed",
+            "description": "Failed to read or write GPIO pin",
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": true,
+              "retry_attempts": 3,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "Pin not initialized",
+              "Pin in wrong mode",
+              "Hardware failure",
+              "Permission denied"
+            ]
+          },
+          "PRESSURE_SENSOR_INIT_FAILED": {
+            "code": "HW_003",
+            "severity": "critical",
+            "message": "Pressure sensor initialization failed",
+            "description": "Failed to initialize pressure sensor ADC via I2C",
+            "recovery": {
+              "action": "fallback_to_mock",
+              "retry": true,
+              "retry_attempts": 3,
+              "retry_delay_seconds": 2,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "Pressure sensor ADC not connected",
+              "I2C bus not enabled",
+              "I2C device address incorrect",
+              "I2C permissions denied",
+              "Hardware failure"
+            ],
+            "troubleshooting": [
+              "Check I2C bus: i2cdetect -y 1",
+              "Verify pressure sensor ADC address (0x48)",
+              "Check I2C permissions",
+              "Test I2C communication",
+              "Inspect hardware connections"
+            ]
+          },
+          "PRESSURE_SENSOR_READ_ERROR": {
+            "code": "HW_004",
+            "severity": "high",
+            "message": "Pressure sensor read error",
+            "description": "I2C communication error when reading pressure sensor",
+            "error_codes": {
+              "EREMOTEIO": "Remote I/O error - device not responding",
+              "ENOENT": "I2C device not found",
+              "EIO": "I/O error during communication"
+            },
+            "recovery": {
+              "action": "return_sentinel_value",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true,
+              "max_consecutive_errors": 5
+            },
+            "possible_causes": [
+              "I2C bus communication failure",
+              "Sensor disconnected",
+              "Sensor malfunction",
+              "I2C bus interference",
+              "Power supply issues"
+            ],
+            "troubleshooting": [
+              "Check I2C connections",
+              "Test I2C bus: i2cdetect -y 1",
+              "Verify sensor power supply",
+              "Check for I2C bus interference",
+              "Replace sensor if necessary"
+            ]
+          },
+          "PRESSURE_SENSOR_TIMEOUT": {
+            "code": "HW_005",
+            "severity": "medium",
+            "message": "ADC conversion timeout",
+            "description": "Pressure sensor ADC conversion did not complete within timeout period",
+            "timeout_attempts": 10,
+            "recovery": {
+              "action": "retry_read",
+              "retry": true,
+              "retry_attempts": 3,
+              "notify_operator": false,
+              "log_to_database": false
+            }
+          },
+          "VALVE_CONTROL_ERROR": {
+            "code": "HW_006",
+            "severity": "high",
+            "message": "Valve control error",
+            "description": "Failed to control chamber valve (open/close)",
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": true,
+              "retry_attempts": 2,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "GPIO pin failure",
+              "Valve hardware failure",
+              "Valve controller malfunction",
+              "Wiring issue"
+            ],
+            "troubleshooting": [
+              "Check GPIO pin status",
+              "Test valve manually",
+              "Inspect valve wiring",
+              "Verify valve controller operation"
+            ]
+          },
+          "PRESSURE_READING_VALIDATION_ERROR": {
+            "code": "HW_010",
+            "severity": "medium",
+            "message": "Pressure reading validation failed",
+            "description": "Pressure reading failed validation checks (NaN, negative, or invalid type)",
+            "recovery": {
+              "action": "use_last_known_value",
+              "retry": false,
+              "notify_operator": false,
+              "log_to_database": false
+            },
+            "validation_checks": [
+              "Must be a number",
+              "Cannot be NaN",
+              "Must be >= 0",
+              "Must be finite"
+            ],
+            "possible_causes": [
+              "Sensor communication error",
+              "ADC conversion failure",
+              "I2C read error",
+              "Sensor malfunction"
+            ]
+          },
+          "PRINTER_INIT_FAILED": {
+            "code": "HW_007",
+            "severity": "low",
+            "message": "Printer initialization failed",
+            "description": "Failed to initialize serial printer",
+            "recovery": {
+              "action": "fallback_to_mock",
+              "retry": false,
+              "notify_operator": false,
+              "log_to_database": false
+            },
+            "possible_causes": [
+              "Printer not connected",
+              "Serial port not available",
+              "Serial port permissions denied",
+              "Printer hardware failure"
+            ],
+            "troubleshooting": [
+              "Check serial port: ls -l /dev/ttyUSB*",
+              "Verify printer connection",
+              "Check serial port permissions",
+              "Test printer manually"
+            ]
+          },
+          "PRINTER_WRITE_ERROR": {
+            "code": "HW_008",
+            "severity": "low",
+            "message": "Printer write error",
+            "description": "Failed to write to printer",
+            "error_codes": {
+              "EBUSY": "Device busy - retry after delay"
+            },
+            "recovery": {
+              "action": "retry_with_backoff",
+              "retry": true,
+              "retry_attempts": 3,
+              "retry_delay_ms": 100,
+              "notify_operator": false,
+              "log_to_database": false
+            }
+          },
+          "HARDWARE_NOT_AVAILABLE": {
+            "code": "HW_009",
+            "severity": "critical",
+            "message": "Hardware not available",
+            "description": "Required hardware component not available and mock hardware not enabled",
+            "recovery": {
+              "action": "fail_startup",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            }
+          },
+          "COMMUNICATION_IO_MODULE_INIT_FAILED": {
+            "code": "HW_011",
+            "severity": "critical",
+            "message": "Communication with the IO module initialization failed",
+            "description": "Failed to initialize serial communication with the IO module",
+            "error_message_format": "Communication with the IO module initialization failed: {error_details}",
+            "display_message_format": "IO module connection error: {error_details}",
+            "example_messages": {
+              "backend": "Communication with the IO module initialization failed: Serial port not found: /dev/ttyACM0",
+              "frontend_main": "IO module connection error: Serial port not found",
+              "frontend_status": "Communication with the IO module initialization failed"
+            },
+            "match_patterns": [
+              "communication.*io.*module.*initialization.*failed",
+              "serial port not found",
+              "io.*module.*connection.*failed",
+              "failed to initialize.*communication"
+            ],
+            "recovery": {
+              "action": "retry_with_backoff",
+              "retry": true,
+              "retry_attempts": 3,
+              "retry_delay_seconds": 2,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "IO module not connected via USB",
+              "Serial port not available (/dev/ttyACM0)",
+              "Serial port permissions denied",
+              "IO module not powered on",
+              "USB cable disconnected",
+              "IO module firmware not loaded"
+            ],
+            "troubleshooting": [
+              "Check IO module USB connection",
+              "Verify serial port: ls -l /dev/ttyACM*",
+              "Check serial port permissions",
+              "Verify IO module is powered on",
+              "Test serial port: dmesg | grep tty",
+              "Upload IO module firmware if needed"
+            ]
+          },
+          "COMMUNICATION_IO_MODULE_CONNECTION_LOST": {
+            "code": "HW_012",
+            "severity": "high",
+            "message": "Communication with the IO module connection lost",
+            "description": "Lost serial communication with the IO module during operation",
+            "error_message_format": "Communication with the IO module connection lost: {error_details}",
+            "display_message_format": "IO module disconnected: {error_details}",
+            "example_messages": {
+              "backend": "Communication with the IO module connection lost: Serial port closed",
+              "frontend_main": "IO module disconnected: Connection lost",
+              "frontend_status": "Communication with the IO module connection lost"
+            },
+            "match_patterns": [
+              "communication.*io.*module.*connection.*lost",
+              "serial port.*closed",
+              "io.*module.*disconnected",
+              "connection.*lost"
+            ],
+            "recovery": {
+              "action": "reconnect",
+              "retry": true,
+              "retry_attempts": 5,
+              "retry_delay_seconds": 1,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "USB cable disconnected",
+              "IO module power loss",
+              "Serial port closed unexpectedly",
+              "IO module reset",
+              "USB port failure"
+            ],
+            "troubleshooting": [
+              "Check USB cable connection",
+              "Verify IO module power",
+              "Check USB port functionality",
+              "Restart IO module if needed",
+              "Check system logs for USB errors"
+            ]
+          },
+          "COMMUNICATION_IO_MODULE_SEQUENCE_COLLISION": {
+            "code": "HW_013",
+            "severity": "high",
+            "message": "Communication with the IO module sequence ID collision",
+            "description": "All sequence IDs are in use, indicating too many pending commands",
+            "error_message_format": "Communication with the IO module sequence collision: {error_details}",
+            "display_message_format": "IO module communication error: Too many pending commands",
+            "example_messages": {
+              "backend": "Communication with the IO module sequence collision: All sequence IDs are in use",
+              "frontend_main": "IO module communication error: Too many pending commands",
+              "frontend_status": "Sequence ID collision detected"
+            },
+            "match_patterns": [
+              "sequence.*collision",
+              "all sequence.*in use",
+              "too many.*pending.*commands"
+            ],
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "Commands not receiving responses",
+              "Timeout handling failure",
+              "IO module not responding",
+              "Communication protocol error"
+            ],
+            "troubleshooting": [
+              "Check IO module response times",
+              "Verify command timeouts",
+              "Test IO module communication",
+              "Review pending command queue",
+              "Restart IO module connection"
+            ]
+          },
+          "COMMUNICATION_IO_MODULE_BUFFER_OVERFLOW": {
+            "code": "HW_014",
+            "severity": "medium",
+            "message": "Communication with the IO module buffer overflow",
+            "description": "Read buffer overflow detected, valid messages preserved before reset",
+            "error_message_format": "Communication with the IO module buffer overflow: {error_details}",
+            "display_message_format": "IO module buffer overflow: Data rate too high",
+            "example_messages": {
+              "backend": "Communication with the IO module buffer overflow: Read buffer overflow, resetting",
+              "frontend_main": "IO module buffer overflow: Data rate too high",
+              "frontend_status": "Buffer overflow detected"
+            },
+            "match_patterns": [
+              "buffer.*overflow",
+              "read buffer.*overflow",
+              "buffer.*reset"
+            ],
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": false,
+              "notify_operator": false,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "IO module sending data too fast",
+              "System processing too slow",
+              "Buffer size too small",
+              "Message parsing failure"
+            ],
+            "troubleshooting": [
+              "Check IO module data transmission rate",
+              "Review system performance",
+              "Increase buffer size if needed",
+              "Check message parsing logic"
+            ]
+          },
+          "COMMUNICATION_IO_MODULE_PROTOCOL_ERROR": {
+            "code": "HW_015",
+            "severity": "high",
+            "message": "Communication with the IO module protocol error",
+            "description": "Protocol validation error (version mismatch, invalid length, checksum failure)",
+            "error_message_format": "Communication with the IO module protocol error: {error_details}",
+            "display_message_format": "IO module protocol error: {error_details}",
+            "example_messages": {
+              "backend": "Communication with the IO module protocol error: Protocol version mismatch: expected 0x01, got 0x02",
+              "frontend_main": "IO module protocol error: Version mismatch",
+              "frontend_status": "Protocol validation failed"
+            },
+            "match_patterns": [
+              "protocol.*error",
+              "protocol version.*mismatch",
+              "invalid length.*byte",
+              "checksum.*mismatch",
+              "protocol.*validation.*failed"
+            ],
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "IO module firmware version mismatch",
+              "Corrupted message data",
+              "Communication interference",
+              "Invalid message format"
+            ],
+            "troubleshooting": [
+              "Verify IO module firmware version",
+              "Check for communication interference",
+              "Review protocol implementation",
+              "Update IO module firmware if needed"
+            ]
+          },
+          "COMMUNICATION_IO_MODULE_COMMAND_TIMEOUT": {
+            "code": "HW_016",
+            "severity": "high",
+            "message": "Communication with the IO module command timeout",
+            "description": "Command sent to the IO module did not receive response within timeout period",
+            "error_message_format": "Communication with the IO module command timeout: Command 0x{command} timeout after {timeout}ms",
+            "display_message_format": "IO module command timeout: {command}",
+            "example_messages": {
+              "backend": "Communication with the IO module command timeout: Command 0x10 timeout after 1000ms",
+              "frontend_main": "IO module command timeout: Valve control",
+              "frontend_status": "Command timeout after 1000ms"
+            },
+            "match_patterns": [
+              "command.*timeout",
+              "io.*module.*timeout",
+              "no response.*io.*module"
+            ],
+            "recovery": {
+              "action": "retry_with_backoff",
+              "retry": true,
+              "retry_attempts": 3,
+              "retry_delay_seconds": 1,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "Arduino not responding",
+              "Serial communication failure",
+              "Arduino processing delay",
+              "Command queue full"
+            ],
+            "troubleshooting": [
+              "Check Arduino status",
+              "Verify serial communication",
+              "Test Arduino responsiveness",
+              "Review command queue",
+              "Restart Arduino connection"
+            ]
+          },
+          "UART_ARDUINO_INPUT_VALIDATION_ERROR": {
+            "code": "HW_017",
+            "severity": "medium",
+            "message": "UART Arduino input validation error",
+            "description": "Invalid input parameters provided to Arduino command (chamber number, data values, etc.)",
+            "error_message_format": "UART Arduino input validation error: {error_details}",
+            "display_message_format": "Invalid input: {error_details}",
+            "example_messages": {
+              "backend": "UART Arduino input validation error: Invalid chamber number: 2. Must be 0-0",
+              "frontend_main": "Invalid input: Invalid chamber number",
+              "frontend_status": "Input validation failed"
+            },
+            "match_patterns": [
+              "invalid.*chamber.*number",
+              "invalid.*data.*byte",
+              "data length.*exceeds",
+              "input.*validation.*error"
+            ],
+            "recovery": {
+              "action": "reject_operation",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "Invalid chamber number provided",
+              "Data values out of range (0-255)",
+              "Data length exceeds maximum (32 bytes)",
+              "Non-integer values provided"
+            ],
+            "troubleshooting": [
+              "Verify chamber number is valid (0 to NUM_CHAMBERS-1)",
+              "Check data values are 0-255 integers",
+              "Ensure data length <= 32 bytes",
+              "Review input validation logic"
+            ]
+          },
+          "COMMUNICATION_IO_MODULE_STATE_DESYNC": {
+            "code": "HW_018",
+            "severity": "high",
+            "message": "Communication with the IO module state desynchronization",
+            "description": "Local valve state cache does not match the IO module actual state",
+            "error_message_format": "Communication with the IO module state desync: {error_details}",
+            "display_message_format": "State mismatch: {error_details}",
+            "example_messages": {
+              "backend": "Communication with the IO module state desync: Command failed but state was updated",
+              "frontend_main": "State mismatch: Valve state incorrect",
+              "frontend_status": "State desynchronization detected"
+            },
+            "match_patterns": [
+              "state.*desync",
+              "state.*mismatch",
+              "valve.*state.*incorrect"
+            ],
+            "recovery": {
+              "action": "synchronize_state",
+              "retry": true,
+              "retry_attempts": 2,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "Command failed but state updated optimistically",
+              "IO module state changed externally",
+              "Communication error during state update",
+              "Race condition in state management"
+            ],
+            "troubleshooting": [
+              "Synchronize state with the IO module",
+              "Check command execution status",
+              "Review state update logic",
+              "Verify IO module actual state"
+            ]
+          },
+          "COMMUNICATION_IO_MODULE_RECONNECTION_FAILED": {
+            "code": "HW_019",
+            "severity": "high",
+            "message": "Communication with the IO module reconnection failed",
+            "description": "Failed to reconnect to the IO module after connection loss (max attempts reached)",
+            "error_message_format": "Communication with the IO module reconnection failed: Max reconnection attempts ({attempts}) reached",
+            "display_message_format": "IO module reconnection failed: Max attempts reached",
+            "example_messages": {
+              "backend": "Communication with the IO module reconnection failed: Max reconnection attempts (5) reached",
+              "frontend_main": "IO module reconnection failed: Max attempts reached",
+              "frontend_status": "Reconnection failed after 5 attempts"
+            },
+            "match_patterns": [
+              "reconnection.*failed",
+              "max.*reconnection.*attempts",
+              "connection.*recovery.*failed"
+            ],
+            "recovery": {
+              "action": "fail_startup",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "IO module not connected",
+              "Serial port not available",
+              "IO module firmware crashed",
+              "USB port failure",
+              "Hardware failure"
+            ],
+            "troubleshooting": [
+              "Check IO module USB connection",
+              "Verify serial port availability",
+              "Restart IO module",
+              "Check USB port functionality",
+              "Verify IO module firmware is loaded",
+              "Test with different USB port"
+            ]
+          },
+          "COMMUNICATION_IO_MODULE_PARSE_ERROR": {
+            "code": "HW_020",
+            "severity": "medium",
+            "message": "Communication with the IO module message parse error",
+            "description": "Failed to parse incoming message from the IO module (corrupted data, infinite loop protection)",
+            "error_message_format": "Communication with the IO module parse error: {error_details}",
+            "display_message_format": "Message parse error: {error_details}",
+            "example_messages": {
+              "backend": "Communication with the IO module parse error: Max iterations reached in handleIncomingData",
+              "frontend_main": "Message parse error: Corrupted data detected",
+              "frontend_status": "Message parsing failed"
+            },
+            "match_patterns": [
+              "parse.*error",
+              "max.*iterations.*reached",
+              "corrupted.*data",
+              "unable to parse.*message"
+            ],
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": false,
+              "notify_operator": false,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "Corrupted message data",
+              "Communication interference",
+              "Buffer corruption",
+              "Protocol violation"
+            ],
+            "troubleshooting": [
+              "Check for communication interference",
+              "Review message format",
+              "Verify IO module firmware",
+              "Check serial port quality"
+            ]
+          },
+          "ETHERCAT_INIT_FAILED": {
+            "code": "HW_021",
+            "severity": "critical",
+            "message": "EtherCAT initialization failed",
+            "description": "Failed to initialize EtherCAT manager or establish connection with EtherCAT slaves",
+            "error_message_format": "EtherCAT initialization failed: {error_details}",
+            "display_message_format": "EtherCAT initialization failed: {error_details}",
+            "example_messages": {
+              "backend": "EtherCAT initialization failed: No EtherCAT slaves found",
+              "frontend_main": "EtherCAT initialization failed: No EtherCAT slaves found",
+              "frontend_status": "EtherCAT initialization failed"
+            },
+            "match_patterns": [
+              "ethercat initialization failed",
+              "ethercat init failed",
+              "no ethercat slaves found",
+              "failed to initialize ethercat",
+              "ethercat initialization error",
+              "ethercat initialization",
+              "no ethercat slaves"
+            ],
+            "recovery": {
+              "action": "retry_with_backoff",
+              "retry": true,
+              "retry_attempts": 3,
+              "retry_delay_seconds": 2,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "EtherCAT slaves not connected",
+              "EtherCAT interface not available",
+              "EtherCAT master not running",
+              "Network interface not configured",
+              "EtherCAT XML file not found",
+              "Python bridge script failure",
+              "Permission denied for EtherCAT operations",
+              "EtherCAT device not powered on"
+            ],
+            "troubleshooting": [
+              "Check EtherCAT slaves are connected and powered",
+              "Verify network interface: ip addr show",
+              "Check EtherCAT master: sudo ethercat master",
+              "Verify EtherCAT XML file exists",
+              "Check Python bridge script permissions",
+              "Verify user has sudo permissions for EtherCAT",
+              "Test EtherCAT interface: sudo ethercat slaves",
+              "Check EtherCAT device power and connections"
+            ],
+            "ui_display": {
+              "status_control": {
+                "main_message": "EtherCAT initialization failed: {error_details}",
+                "status_message": "EtherCAT hardware not available",
+                "color": "red",
+                "show_during_phase": ["IDLE", "ERROR"]
+              }
+            }
+          },
+          "ETHERCAT_CONNECTION_LOST": {
+            "code": "HW_022",
+            "severity": "high",
+            "message": "EtherCAT connection lost",
+            "description": "Lost connection to EtherCAT slaves during operation",
+            "error_message_format": "EtherCAT connection lost: {error_details}",
+            "display_message_format": "EtherCAT connection lost: {error_details}",
+            "example_messages": {
+              "backend": "EtherCAT connection lost: Health check failed",
+              "frontend_main": "EtherCAT connection lost: Health check failed",
+              "frontend_status": "EtherCAT connection lost"
+            },
+            "match_patterns": [
+              "ethercat connection lost",
+              "ethercat connection failed",
+              "ethercat health check failed",
+              "lost connection ethercat",
+              "ethercat disconnected",
+              "connection lost ethercat"
+            ],
+            "recovery": {
+              "action": "reconnect",
+              "retry": true,
+              "retry_attempts": 5,
+              "retry_delay_seconds": 1,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "EtherCAT slave disconnected",
+              "Network cable disconnected",
+              "EtherCAT device power loss",
+              "Network interface down",
+              "EtherCAT master process crashed",
+              "Python bridge process terminated"
+            ],
+            "troubleshooting": [
+              "Check EtherCAT slave connections",
+              "Verify network cable is connected",
+              "Check EtherCAT device power",
+              "Verify network interface: ip link show",
+              "Restart EtherCAT master if needed",
+              "Check Python bridge process status",
+              "Review system logs for network errors"
+            ],
+            "ui_display": {
+              "status_control": {
+                "main_message": "EtherCAT connection lost: {error_details}",
+                "status_message": "EtherCAT connection lost",
+                "color": "red",
+                "show_during_phase": ["FILLING", "REGULATING", "STABILIZING", "TESTING", "EMPTYING", "ERROR"]
+              }
+            }
+          },
+          "ETHERCAT_TOO_MANY_PENDING": {
+            "code": "HW_023",
+            "severity": "high",
+            "message": "EtherCAT too many pending commands",
+            "description": "Too many commands are pending in the EtherCAT command queue, indicating communication issues",
+            "error_message_format": "EtherCAT too many pending commands: {pending_count} commands pending",
+            "display_message_format": "EtherCAT communication overload: {pending_count} pending commands",
+            "example_messages": {
+              "backend": "EtherCAT too many pending commands: 150 commands pending",
+              "frontend_main": "EtherCAT communication overload: 150 pending commands",
+              "frontend_status": "EtherCAT command queue full"
+            },
+            "match_patterns": [
+              "too many pending commands",
+              "pending commands exceeded",
+              "command queue full",
+              "ethercat overload",
+              "too many pending",
+              "pending commands"
+            ],
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": true
+            },
+            "possible_causes": [
+              "EtherCAT responses not being received",
+              "Python bridge process slow",
+              "Network latency too high",
+              "EtherCAT slave not responding",
+              "Command timeout handling failure"
+            ],
+            "troubleshooting": [
+              "Check EtherCAT response times",
+              "Verify Python bridge process performance",
+              "Test network latency",
+              "Check EtherCAT slave status",
+              "Review command timeout settings",
+              "Clear pending command queue if needed"
+            ],
+            "ui_display": {
+              "status_control": {
+                "main_message": "EtherCAT communication overload: {pending_count} pending commands",
+                "status_message": "EtherCAT command queue full",
+                "color": "orange",
+                "show_during_phase": ["FILLING", "REGULATING", "STABILIZING", "TESTING", "EMPTYING", "ERROR"]
+              }
+            }
+          }
+        }
+      },
+      
+      "database": {
+        "description": "Errors related to database operations",
+        "errors": {
+          "DB_INIT_FAILED": {
+            "code": "DB_001",
+            "severity": "critical",
+            "message": "Database initialization failed",
+            "description": "Failed to initialize SQLite database connection",
+            "recovery": {
+              "action": "fail_startup",
+              "retry": true,
+              "retry_attempts": 3,
+              "retry_delay_seconds": 2,
+              "notify_operator": true,
+              "log_to_database": false
+            },
+            "possible_causes": [
+              "Database file permissions denied",
+              "Disk full",
+              "Database file locked",
+              "Corrupted database file",
+              "File system error"
+            ],
+            "troubleshooting": [
+              "Check disk space: df -h",
+              "Verify file permissions",
+              "Check for database locks",
+              "Backup and recreate database if corrupted",
+              "Check file system integrity"
+            ]
+          },
+          "DB_CONNECTION_ERROR": {
+            "code": "DB_002",
+            "severity": "critical",
+            "message": "Database connection error",
+            "description": "Lost connection to database during operation",
+            "recovery": {
+              "action": "reconnect",
+              "retry": true,
+              "retry_attempts": 5,
+              "retry_delay_seconds": 1,
+              "notify_operator": true,
+              "log_to_database": false
+            }
+          },
+          "DB_QUERY_ERROR": {
+            "code": "DB_003",
+            "severity": "high",
+            "message": "Database query error",
+            "description": "SQL query execution failed",
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": true,
+              "retry_attempts": 2,
+              "notify_operator": false,
+              "log_to_database": false
+            },
+            "possible_causes": [
+              "SQL syntax error",
+              "Constraint violation",
+              "Table locked",
+              "Database corruption"
+            ]
+          },
+          "DB_SAVE_FAILED": {
+            "code": "DB_004",
+            "severity": "medium",
+            "message": "Failed to save test result",
+            "description": "Unable to save test result to database",
+            "recovery": {
+              "action": "log_warning",
+              "retry": true,
+              "retry_attempts": 2,
+              "notify_operator": true,
+              "log_to_database": false
+            },
+            "possible_causes": [
+              "Database locked",
+              "Disk full",
+              "Constraint violation",
+              "Connection lost"
+            ]
+          },
+          "DB_MIGRATION_ERROR": {
+            "code": "DB_005",
+            "severity": "critical",
+            "message": "Database migration error",
+            "description": "Failed to migrate database schema to current version",
+            "recovery": {
+              "action": "fail_startup",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": false
+            }
+          },
+          "DB_FOREIGN_KEY_ERROR": {
+            "code": "DB_006",
+            "severity": "high",
+            "message": "Foreign key constraint violation",
+            "description": "Database operation violated foreign key constraint",
+            "recovery": {
+              "action": "reject_operation",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": false
+            }
+          }
+        }
+      },
+      
+      "system": {
+        "description": "Errors related to system and application operation",
+        "errors": {
+          "ELECTRON_WINDOW_ERROR": {
+            "code": "SYS_001",
+            "severity": "critical",
+            "message": "Electron window creation failed",
+            "description": "Failed to create Electron BrowserWindow",
+            "recovery": {
+              "action": "fail_startup",
+              "retry": true,
+              "retry_attempts": 2,
+              "notify_operator": true,
+              "log_to_database": false
+            },
+            "possible_causes": [
+              "Display not available",
+              "X11 server not running",
+              "Graphics driver issues",
+              "Memory insufficient",
+              "Permission denied"
+            ],
+            "troubleshooting": [
+              "Check DISPLAY: echo $DISPLAY",
+              "Verify X11: xset q",
+              "Check graphics: glxinfo",
+              "Check memory: free -h",
+              "Review Electron logs"
+            ]
+          },
+          "FRONTEND_CONNECTION_ERROR": {
+            "code": "SYS_002",
+            "severity": "critical",
+            "message": "Frontend dev server connection failed",
+            "description": "Electron failed to connect to frontend dev server",
+            "error_codes": {
+              "ERR_CONNECTION_REFUSED": "Frontend server not running or port not accessible",
+              "ETIMEDOUT": "Connection timeout"
+            },
+            "recovery": {
+              "action": "retry_connection",
+              "retry": true,
+              "retry_attempts": 10,
+              "retry_delay_seconds": 1,
+              "timeout_seconds": 2,
+              "notify_operator": false,
+              "log_to_database": false
+            },
+            "possible_causes": [
+              "Frontend dev server not started",
+              "Port 5174 already in use",
+              "Network configuration issue",
+              "Firewall blocking connection"
+            ],
+            "troubleshooting": [
+              "Check frontend server: curl http://localhost:5174",
+              "Check port: lsof -i :5174",
+              "Kill existing process: lsof -ti:5174 | xargs kill -9",
+              "Verify network configuration"
+            ]
+          },
+          "IPC_COMMUNICATION_ERROR": {
+            "code": "SYS_003",
+            "severity": "high",
+            "message": "IPC communication error",
+            "description": "Failed to communicate between Electron main and renderer processes",
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": true,
+              "retry_attempts": 2,
+              "notify_operator": false,
+              "log_to_database": false
+            },
+            "possible_causes": [
+              "Preload script not loaded",
+              "IPC channel not registered",
+              "Message handler error",
+              "Process crash"
+            ],
+            "troubleshooting": [
+              "Verify preload.js exists: dist/main/preload.js",
+              "Check IPC handlers registration",
+              "Review Electron console logs",
+              "Restart application"
+            ]
+          },
+          "FILE_SYSTEM_ERROR": {
+            "code": "SYS_004",
+            "severity": "medium",
+            "message": "File system error",
+            "description": "File system operation failed",
+            "error_codes": {
+              "ENOENT": "File or directory not found",
+              "EACCES": "Permission denied",
+              "EMFILE": "Too many open files",
+              "ENOSPC": "No space left on device"
+            },
+            "recovery": {
+              "action": "log_and_continue",
+              "retry": true,
+              "retry_attempts": 2,
+              "notify_operator": true,
+              "log_to_database": false
+            }
+          },
+          "PERMISSION_ERROR": {
+            "code": "SYS_005",
+            "severity": "high",
+            "message": "Permission denied",
+            "description": "Operation failed due to insufficient permissions",
+            "recovery": {
+              "action": "log_error",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": false
+            },
+            "possible_causes": [
+              "User not in required groups (gpio, dialout)",
+              "File permissions incorrect",
+              "Device permissions denied"
+            ],
+            "troubleshooting": [
+              "Check user groups: groups",
+              "Add to gpio group: sudo usermod -a -G gpio $USER",
+              "Add to dialout group: sudo usermod -a -G dialout $USER",
+              "Check file permissions: ls -l"
+            ]
+          },
+          "NATIVE_MODULE_ERROR": {
+            "code": "SYS_006",
+            "severity": "critical",
+            "message": "Native module error",
+            "description": "Native Node.js module failed to load or execute",
+            "recovery": {
+              "action": "fail_startup",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": false
+            },
+            "possible_causes": [
+              "Module not rebuilt for Electron",
+              "Architecture mismatch",
+              "Missing dependencies",
+              "Module version incompatible"
+            ],
+            "troubleshooting": [
+              "Rebuild modules: npm run rebuild",
+              "Check Electron version compatibility",
+              "Install build dependencies",
+              "Clear node_modules and reinstall"
+            ]
+          }
+        }
+      },
+      
+      "configuration": {
+        "description": "Errors related to configuration and settings",
+        "errors": {
+          "INVALID_CHAMBER_CONFIG": {
+            "code": "CFG_001",
+            "severity": "medium",
+            "message": "Invalid chamber configuration",
+            "description": "Chamber configuration parameters are invalid",
+            "recovery": {
+              "action": "use_defaults",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": false
+            }
+          },
+          "INVALID_PRESSURE_SETTINGS": {
+            "code": "CFG_002",
+            "severity": "medium",
+            "message": "Invalid pressure settings",
+            "description": "Pressure target, threshold, or tolerance values are invalid",
+            "recovery": {
+              "action": "use_defaults",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": false
+            }
+          },
+          "GPIO_CONFIG_ERROR": {
+            "code": "CFG_003",
+            "severity": "high",
+            "message": "GPIO configuration validation failed",
+            "description": "GPIO pin configuration file contains invalid settings",
+            "recovery": {
+              "action": "fail_startup",
+              "retry": false,
+              "notify_operator": true,
+              "log_to_database": false
+            }
+          }
+        }
+      }
+    },
+    
+    "error_handling": {
+      "global_settings": {
+        "log_all_errors": true,
+        "log_to_console": true,
+        "log_to_file": true,
+        "log_file_path": "logs/error.log",
+        "log_to_database": true,
+        "notify_operator_on_critical": true,
+        "notify_operator_on_high": true,
+        "auto_recovery_enabled": true,
+        "max_retry_attempts": 3,
+        "default_retry_delay_seconds": 2
+      },
+      "severity_levels": {
+        "critical": {
+          "description": "System cannot continue operation",
+          "action": "fail_startup_or_shutdown",
+          "notify": true,
+          "log": true
+        },
+        "high": {
+          "description": "Major functionality impaired",
+          "action": "attempt_recovery",
+          "notify": true,
+          "log": true
+        },
+        "medium": {
+          "description": "Minor functionality impaired",
+          "action": "log_and_continue",
+          "notify": false,
+          "log": true
+        },
+        "low": {
+          "description": "Non-critical issue",
+          "action": "log_only",
+          "notify": false,
+          "log": false
+        }
+      },
+      "recovery_actions": {
+        "fail_startup": "Prevent application startup",
+        "fail_startup_or_shutdown": "Fail startup or initiate safe shutdown",
+        "auto_empty": "Automatically empty chambers and stop test",
+        "complete_test_with_failure": "Complete test but mark as failed",
+        "safe_shutdown": "Safely shutdown test and return to idle",
+        "fallback_to_mock": "Use mock hardware instead of real hardware",
+        "reconnect": "Attempt to reconnect to resource",
+        "retry_with_backoff": "Retry operation with exponential backoff",
+        "retry_read": "Retry read operation",
+        "return_sentinel_value": "Return error sentinel value (-1) instead of throwing",
+        "log_and_continue": "Log error and continue operation",
+        "log_warning": "Log warning and continue",
+        "log_error": "Log error only",
+        "log_only": "Log without notification",
+        "reject_request": "Reject the request and return error",
+        "use_defaults": "Use default configuration values",
+        "use_last_known_value": "Use last known valid value instead of current reading",
+        "continue_with_other_chambers": "Continue test with remaining chambers when one fails",
+        "mark_chamber_failed": "Mark specific chamber as failed while continuing with others"
+      }
+    },
+    
+    "monitoring": {
+      "error_tracking": {
+        "enabled": true,
+        "track_by_code": true,
+        "track_by_severity": true,
+        "track_by_category": true,
+        "max_tracked_errors": 1000,
+        "retention_days": 30
+      },
+      "alerting": {
+        "enabled": true,
+        "critical_error_threshold": 1,
+        "high_error_threshold_per_hour": 10,
+        "medium_error_threshold_per_hour": 50,
+        "alert_channels": [
+          "console",
+          "database",
+          "log_file"
+        ]
+      },
+      "health_checks": {
+        "enabled": true,
+        "check_interval_seconds": 60,
+        "check_hardware": true,
+        "check_database": true,
+        "check_system": true
+      }
+    },
+    
+    "production_recommendations": {
+      "error_logging": [
+        "Enable comprehensive error logging",
+        "Rotate log files daily",
+        "Monitor log file sizes",
+        "Archive old logs"
+      ],
+      "error_monitoring": [
+        "Set up error tracking dashboard",
+        "Configure alerts for critical errors",
+        "Review error patterns regularly",
+        "Document common error resolutions"
+      ],
+      "preventive_maintenance": [
+        "Regular hardware diagnostics",
+        "Database backup and verification",
+        "System health monitoring",
+        "GPIO and I2C bus testing",
+        "Pressure sensor calibration checks"
+      ],
+      "recovery_procedures": [
+        "Document recovery procedures for each error type",
+        "Train operators on error handling",
+        "Maintain hardware spares",
+        "Keep system backups current"
+      ]
+    },
+    
+    "error_code_reference": {
+      "description": "Complete reference of all error codes used in the system",
+      "last_updated": "2024-12-19",
+      "test_execution_errors": {
+        "TEST_001": {
+          "name": "FILL_TIMEOUT",
+          "severity": "high",
+          "description": "Fill timeout exceeded"
+        },
+        "TEST_002": {
+          "name": "REGULATION_TIMEOUT",
+          "severity": "high",
+          "description": "Regulation timeout exceeded"
+        },
+        "TEST_003": {
+          "name": "STABILITY_FAILURE",
+          "severity": "high",
+          "description": "Stability variation threshold exceeded"
+        },
+        "TEST_004": {
+          "name": "PRESSURE_BELOW_THRESHOLD",
+          "severity": "medium",
+          "description": "Pressure below threshold during test"
+        },
+        "TEST_005": {
+          "name": "TEST_ALREADY_RUNNING",
+          "severity": "low",
+          "description": "Test is already running"
+        },
+        "TEST_006": {
+          "name": "NO_CHAMBERS_ENABLED",
+          "severity": "medium",
+          "description": "No chambers enabled for testing"
+        },
+        "TEST_007": {
+          "name": "TEST_STOPPED",
+          "severity": "low",
+          "description": "Test stopped by operator"
+        },
+        "TEST_008": {
+          "name": "REFERENCE_NOT_FOUND",
+          "severity": "medium",
+          "description": "Reference not found"
+        },
+        "TEST_009": {
+          "name": "REFERENCE_ID_REQUIRED",
+          "severity": "medium",
+          "description": "Reference mode requires a reference identifier"
+        },
+        "TEST_010": {
+          "name": "FILL_VALVE_CONTROL_ERROR",
+          "severity": "high",
+          "description": "Valve control error during fill phase"
+        },
+        "TEST_011": {
+          "name": "REGULATION_VALVE_CONTROL_ERROR",
+          "severity": "high",
+          "description": "Valve control error during regulation phase"
+        },
+        "TEST_012": {
+          "name": "INVALID_PRESSURE_READING",
+          "severity": "medium",
+          "description": "Invalid pressure reading detected"
+        },
+        "TEST_013": {
+          "name": "PRESSURE_READ_ERROR_DURING_PHASE",
+          "severity": "high",
+          "description": "Failed to read pressure during test phase"
+        },
+        "TEST_014": {
+          "name": "EMPTYING_VALVE_CONTROL_ERROR",
+          "severity": "medium",
+          "description": "Valve control error during emptying phase"
+        },
+        "TEST_015": {
+          "name": "CHAMBER_INDIVIDUAL_FAILURE",
+          "severity": "medium",
+          "description": "Individual chamber failure during test"
+        },
+        "TEST_016": {
+          "name": "STABILITY_CHECK_ERROR",
+          "severity": "high",
+          "description": "Stability check error"
+        },
+        "TEST_017": {
+          "name": "INVALID_PRESSURE_TOLERANCE",
+          "severity": "high",
+          "description": "Invalid pressure tolerance configuration"
+        },
+        "TEST_018": {
+          "name": "INVALID_PRESSURE_THRESHOLD",
+          "severity": "high",
+          "description": "Invalid pressure threshold configuration"
+        },
+        "TEST_019": {
+          "name": "STABILIZATION_INITIALIZATION_ERROR",
+          "severity": "high",
+          "description": "Stabilization initialization error"
+        },
+        "TEST_020": {
+          "name": "TESTING_PHASE_ERROR",
+          "severity": "high",
+          "description": "Testing phase error"
+        },
+        "TEST_021": {
+          "name": "EMPTYING_PHASE_ERROR",
+          "severity": "medium",
+          "description": "Emptying phase error"
+        },
+        "TEST_022": {
+          "name": "INVALID_FINAL_PRESSURE_READING",
+          "severity": "high",
+          "description": "Invalid final pressure reading"
+        },
+        "TEST_023": {
+          "name": "GPIO_BUTTON_ERROR",
+          "severity": "low",
+          "description": "GPIO button error"
+        },
+        "TEST_024": {
+          "name": "PHASE_INITIALIZATION_ERROR",
+          "severity": "high",
+          "description": "Phase initialization error"
+        },
+        "TEST_025": {
+          "name": "CONFIGURATION_VALIDATION_ERROR",
+          "severity": "high",
+          "description": "Configuration validation error"
+        }
+      },
+      "hardware_errors": {
+        "HW_001": {
+          "name": "GPIO_INIT_FAILED",
+          "severity": "critical",
+          "description": "GPIO initialization failed"
+        },
+        "HW_002": {
+          "name": "GPIO_PIN_ACCESS_FAILED",
+          "severity": "high",
+          "description": "GPIO pin access failed"
+        },
+        "HW_003": {
+          "name": "PRESSURE_SENSOR_INIT_FAILED",
+          "severity": "critical",
+          "description": "Pressure sensor initialization failed"
+        },
+        "HW_004": {
+          "name": "PRESSURE_SENSOR_READ_ERROR",
+          "severity": "high",
+          "description": "Pressure sensor read error"
+        },
+        "HW_005": {
+          "name": "PRESSURE_SENSOR_TIMEOUT",
+          "severity": "medium",
+          "description": "ADC conversion timeout"
+        },
+        "HW_006": {
+          "name": "VALVE_CONTROL_ERROR",
+          "severity": "high",
+          "description": "Valve control error"
+        },
+        "HW_007": {
+          "name": "PRINTER_INIT_FAILED",
+          "severity": "low",
+          "description": "Printer initialization failed"
+        },
+        "HW_008": {
+          "name": "PRINTER_WRITE_ERROR",
+          "severity": "low",
+          "description": "Printer write error"
+        },
+        "HW_009": {
+          "name": "HARDWARE_NOT_AVAILABLE",
+          "severity": "critical",
+          "description": "Hardware not available"
+        },
+        "HW_010": {
+          "name": "PRESSURE_READING_VALIDATION_ERROR",
+          "severity": "medium",
+          "description": "Pressure reading validation failed"
+        },
+        "HW_011": {
+          "name": "COMMUNICATION_IO_MODULE_INIT_FAILED",
+          "severity": "critical",
+          "description": "Communication with the IO module initialization failed"
+        },
+        "HW_012": {
+          "name": "COMMUNICATION_IO_MODULE_CONNECTION_LOST",
+          "severity": "high",
+          "description": "Communication with the IO module connection lost"
+        },
+        "HW_013": {
+          "name": "COMMUNICATION_IO_MODULE_SEQUENCE_COLLISION",
+          "severity": "high",
+          "description": "Communication with the IO module sequence ID collision"
+        },
+        "HW_014": {
+          "name": "COMMUNICATION_IO_MODULE_BUFFER_OVERFLOW",
+          "severity": "medium",
+          "description": "Communication with the IO module buffer overflow"
+        },
+        "HW_015": {
+          "name": "COMMUNICATION_IO_MODULE_PROTOCOL_ERROR",
+          "severity": "high",
+          "description": "Communication with the IO module protocol error"
+        },
+        "HW_016": {
+          "name": "COMMUNICATION_IO_MODULE_COMMAND_TIMEOUT",
+          "severity": "high",
+          "description": "Communication with the IO module command timeout"
+        },
+        "HW_017": {
+          "name": "COMMUNICATION_IO_MODULE_INPUT_VALIDATION_ERROR",
+          "severity": "medium",
+          "description": "Communication with the IO module input validation error"
+        },
+        "HW_018": {
+          "name": "COMMUNICATION_IO_MODULE_STATE_DESYNC",
+          "severity": "high",
+          "description": "Communication with the IO module state desynchronization"
+        },
+        "HW_019": {
+          "name": "COMMUNICATION_IO_MODULE_RECONNECTION_FAILED",
+          "severity": "high",
+          "description": "Communication with the IO module reconnection failed"
+        },
+        "HW_020": {
+          "name": "COMMUNICATION_IO_MODULE_PARSE_ERROR",
+          "severity": "medium",
+          "description": "Communication with the IO module message parse error"
+        },
+        "HW_021": {
+          "name": "ETHERCAT_INIT_FAILED",
+          "severity": "critical",
+          "description": "EtherCAT initialization failed"
+        },
+        "HW_022": {
+          "name": "ETHERCAT_CONNECTION_LOST",
+          "severity": "high",
+          "description": "EtherCAT connection lost"
+        },
+        "HW_023": {
+          "name": "ETHERCAT_TOO_MANY_PENDING",
+          "severity": "high",
+          "description": "EtherCAT too many pending commands"
+        }
+      },
+      "database_errors": {
+        "DB_001": {
+          "name": "DB_INIT_FAILED",
+          "severity": "critical",
+          "description": "Database initialization failed"
+        },
+        "DB_002": {
+          "name": "DB_CONNECTION_ERROR",
+          "severity": "critical",
+          "description": "Database connection error"
+        },
+        "DB_003": {
+          "name": "DB_QUERY_ERROR",
+          "severity": "high",
+          "description": "Database query error"
+        },
+        "DB_004": {
+          "name": "DB_SAVE_FAILED",
+          "severity": "medium",
+          "description": "Failed to save test result"
+        },
+        "DB_005": {
+          "name": "DB_MIGRATION_ERROR",
+          "severity": "critical",
+          "description": "Database migration error"
+        },
+        "DB_006": {
+          "name": "DB_FOREIGN_KEY_ERROR",
+          "severity": "high",
+          "description": "Foreign key constraint violation"
+        }
+      },
+      "system_errors": {
+        "SYS_001": {
+          "name": "ELECTRON_WINDOW_ERROR",
+          "severity": "critical",
+          "description": "Electron window creation failed"
+        },
+        "SYS_002": {
+          "name": "FRONTEND_CONNECTION_ERROR",
+          "severity": "critical",
+          "description": "Frontend dev server connection failed"
+        },
+        "SYS_003": {
+          "name": "IPC_COMMUNICATION_ERROR",
+          "severity": "high",
+          "description": "IPC communication error"
+        },
+        "SYS_004": {
+          "name": "FILE_SYSTEM_ERROR",
+          "severity": "medium",
+          "description": "File system error"
+        },
+        "SYS_005": {
+          "name": "PERMISSION_ERROR",
+          "severity": "high",
+          "description": "Permission denied"
+        },
+        "SYS_006": {
+          "name": "NATIVE_MODULE_ERROR",
+          "severity": "critical",
+          "description": "Native module error"
+        }
+      },
+      "configuration_errors": {
+        "CFG_001": {
+          "name": "INVALID_CHAMBER_CONFIG",
+          "severity": "medium",
+          "description": "Invalid chamber configuration"
+        },
+        "CFG_002": {
+          "name": "INVALID_PRESSURE_SETTINGS",
+          "severity": "medium",
+          "description": "Invalid pressure settings"
+        },
+        "CFG_003": {
+          "name": "GPIO_CONFIG_ERROR",
+          "severity": "high",
+          "description": "GPIO configuration validation failed"
+        }
+      },
+      "summary": {
+        "total_test_execution_errors": 25,
+        "total_hardware_errors": 23,
+        "total_database_errors": 6,
+        "total_system_errors": 6,
+        "total_configuration_errors": 3,
+        "total_errors": 63,
+        "critical_severity": 9,
+        "high_severity": 32,
+        "medium_severity": 20,
+        "low_severity": 2
+      }
+    }
+  }
+}
+

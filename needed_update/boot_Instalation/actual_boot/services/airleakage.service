@@ -1,0 +1,43 @@
+[Unit]
+Description=Air Leakage Test Application
+After=network.target plymouth-quit.service
+After=load-usblp.service arduino-uart.service usb-monitor.service
+After=hwclock-restore.service rtc-sync.service
+After=graphical.target display-manager.service
+Wants=plymouth-quit.service
+Wants=graphical.target
+Wants=display-manager.service
+Requires=load-usblp.service arduino-uart.service
+
+[Service]
+Type=simple
+User=bot
+WorkingDirectory=/home/bot/Air_Leakage_Test
+Environment="PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="NODE_ENV=production"
+Environment="DISPLAY=:0"
+Environment="XAUTHORITY=/home/bot/.Xauthority"
+
+# Ensure LightDM autologin configuration exists (runs as root in ExecStartPre)
+ExecStartPre=-/bin/bash /home/bot/Air_Leakage_Test/services/ensure-autologin.sh
+# Setup XAUTHORITY only if it doesn't exist (one-time setup)
+ExecStartPre=-/bin/bash -c 'if [ ! -f /home/bot/.Xauthority ] || [ ! -s /home/bot/.Xauthority ]; then /home/bot/Air_Leakage_Test/services/setup-xauthority.sh; fi'
+# Wait for all hardware services to complete
+ExecStartPre=/bin/sleep 3
+# Wait for X server to be ready and update XAUTHORITY with current session cookie
+ExecStartPre=-/bin/bash /home/bot/Air_Leakage_Test/services/update-xauthority.sh
+
+# Start the application
+ExecStart=/usr/bin/npm run start:prod
+
+# Restart policy
+Restart=on-failure
+RestartSec=10
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+

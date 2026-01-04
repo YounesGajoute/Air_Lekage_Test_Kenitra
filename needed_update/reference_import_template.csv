@@ -1,0 +1,5 @@
+Reference ID,Name,Test Duration,Chamber,Enabled,Target Pressure,Threshold Pressure,Tolerance
+REF001,Product A,90,1,true,250,220,20
+REF002,Product B,120,1,true,300,270,30
+REF003,Product C,60,1,true,200,180,15
+

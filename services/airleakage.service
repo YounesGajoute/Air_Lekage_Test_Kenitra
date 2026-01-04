@@ -1,0 +1,48 @@
+[Unit]
+Description=Air Leakage Test Application
+After=multi-user.target NetworkManager-wait-online.service
+After=load-usblp.service usb-monitor.service
+After=hwclock-restore.service systemd-user-sessions.service
+
+Requires=load-usblp.service
+Wants=NetworkManager-wait-online.service
+
+[Service]
+Type=simple
+User=bot
+# Remove TTY binding to hide terminal/console output
+# StandardInput=tty-force
+# TTYPath=/dev/tty7
+
+WorkingDirectory=/home/bot/Air_Leakage_Test
+Environment="PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="NODE_ENV=production"
+Environment="DISPLAY=:0"
+Environment="ETHERCAT_INTERFACE=eth0"
+Environment="ETHERCAT_MAX_WAIT=60"
+
+# Wait for EtherCAT network interface to be ready (especially important at boot)
+ExecStartPre=-/bin/bash /home/bot/Air_Leakage_Test/services/wait-for-ethercat-interface.sh
+
+# Wait for hardware and X server
+ExecStartPre=/bin/sleep 2
+
+# Hide desktop before starting X server
+ExecStartPre=-/bin/bash /home/bot/Air_Leakage_Test/scripts/hide-desktop.sh
+
+# Start X server and application together
+# -nocursor: Hide cursor
+# -quiet: Suppress X server messages
+# -logverbose 0: Minimal logging
+# Output already goes to journal (StandardOutput/StandardError=journal)
+ExecStart=/usr/bin/startx /home/bot/Air_Leakage_Test/services/start-app.sh -- :0 vt7 -nocursor -quiet -logverbose 0
+
+Restart=always
+RestartSec=5
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+

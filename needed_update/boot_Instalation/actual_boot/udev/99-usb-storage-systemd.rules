@@ -1,0 +1,137 @@
+# Udev rules for USB Storage Devices with systemd integration
+# Works with USBService.ts event-driven monitoring
+# Location: /etc/udev/rules.d/99-usb-storage-systemd.rules
+
+# ============================================================================
+# USB Storage Device Detection and systemd Integration
+# ============================================================================
+# These rules detect ANY USB storage device and integrate with systemd
+# The USBService.ts monitors these events via udevadm monitor and systemd journal
+
+# ----------------------------------------------------------------------------
+# USB Storage Partitions (sd[a-z][0-9]*)
+# ----------------------------------------------------------------------------
+# Detect USB storage partitions when added
+# Tag with systemd so USBService.ts can monitor via udevadm monitor --tag-match=systemd
+# NOTE: Only triggers systemd service - no direct mounting or script calls here
+# All processing is handled by usb-storage@.service to avoid duplicates
+KERNEL=="sd[a-z][0-9]*", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="add", \
+  TAG+="systemd", \
+  ENV{SYSTEMD_WANTS}="usb-storage@%k.service"
+
+# USB storage partitions - change events (mount/unmount operations)
+# Only trigger service, no duplicate processing
+KERNEL=="sd[a-z][0-9]*", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="change", \
+  TAG+="systemd", \
+  ENV{SYSTEMD_WANTS}="usb-storage@%k.service"
+
+# USB storage partitions - removal
+# Stop service only, no duplicate unmounting or script calls
+KERNEL=="sd[a-z][0-9]*", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="remove", \
+  TAG+="systemd", \
+  RUN+="/bin/systemctl --no-block stop usb-storage@%k.service 2>/dev/null || true"
+
+# ----------------------------------------------------------------------------
+# USB Storage Disks (without partitions - sd[a-z])
+# ----------------------------------------------------------------------------
+# Some USB devices don't have partitions, detect the whole disk
+# NOTE: Only triggers systemd service - no duplicate processing
+KERNEL=="sd[a-z]", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="add", \
+  TAG+="systemd", \
+  ENV{SYSTEMD_WANTS}="usb-storage@%k.service"
+
+KERNEL=="sd[a-z]", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="change", \
+  TAG+="systemd", \
+  ENV{SYSTEMD_WANTS}="usb-storage@%k.service"
+
+KERNEL=="sd[a-z]", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="remove", \
+  TAG+="systemd", \
+  RUN+="/bin/systemctl --no-block stop usb-storage@%k.service 2>/dev/null || true"
+
+# ----------------------------------------------------------------------------
+# Alternative: Use udisks2 for automatic mounting (if available)
+# ----------------------------------------------------------------------------
+# If udisks2 is installed, it will handle mounting automatically
+# These rules ensure proper permissions and trigger detection
+KERNEL=="sd[a-z][0-9]*", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{ID_FS_TYPE}!="", ACTION=="add", \
+  TAG+="uaccess", \
+  TAG+="systemd", \
+  ENV{UDISKS_PRESENTATION_HIDE}="0", \
+  ENV{UDISKS_PRESENTATION_NOPOLICY}="0"
+
+# ----------------------------------------------------------------------------
+# Note: Mounting is handled by usb-storage@.service
+# The systemd service uses udisks2 if available, otherwise usb-mount-handler.sh
+# No direct mounting in udev rules to avoid conflicts with systemd service
+# ----------------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------
+# Ensure proper permissions for mounted devices
+# ----------------------------------------------------------------------------
+# Set ownership and permissions for media directories
+KERNEL=="sd[a-z][0-9]*", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ACTION=="add", \
+  RUN+="/bin/mkdir -p /media/bot", \
+  RUN+="/bin/chown bot:bot /media/bot 2>/dev/null || true", \
+  RUN+="/bin/chmod 755 /media/bot 2>/dev/null || true"
+
+# ============================================================================
+# USB Printer Device Detection and systemd Integration
+# ============================================================================
+# These rules detect USB printer devices and integrate with systemd
+# Works with IPCBridge.startPrinterMonitoring() for printer detection
+
+# ----------------------------------------------------------------------------
+# USB Printer devices (lp[0-9]* and usblp[0-9]*)
+# ----------------------------------------------------------------------------
+# USB printers appear as /dev/usb/lp* and are handled by usbmisc subsystem
+# Tag with systemd for monitoring and trigger printer detection
+# NOTE: Only triggers systemd service - detect-usb-devices.sh is called ONCE by usb-printer@.service
+# This eliminates duplicate processing from udev rules
+KERNEL=="lp[0-9]*", SUBSYSTEM=="usbmisc", ACTION=="add", \
+  TAG+="systemd", \
+  MODE="0664", GROUP="lp", \
+  SYMLINK+="usb/%k", \
+  ENV{SYSTEMD_WANTS}="usb-printer@%k.service", \
+  ENV{USB_PRINTER_DETECTED}="1", \
+  ENV{USB_PRINTER_NAME}="%k"
+
+# Also handle direct usb/lp* devices
+# NOTE: Only triggers systemd service - no duplicate script calls
+KERNEL=="lp[0-9]*", SUBSYSTEM=="usb", ACTION=="add", \
+  TAG+="systemd", \
+  MODE="0664", GROUP="lp", \
+  ENV{SYSTEMD_WANTS}="usb-printer@%k.service", \
+  ENV{USB_PRINTER_DETECTED}="1", \
+  ENV{USB_PRINTER_NAME}="%k"
+
+# Handle usblp devices (alternative USB printer device naming)
+# NOTE: Only triggers systemd service - no duplicate script calls
+KERNEL=="usblp[0-9]*", SUBSYSTEM=="usbmisc", ACTION=="add", \
+  TAG+="systemd", \
+  MODE="0664", GROUP="lp", \
+  ENV{SYSTEMD_WANTS}="usb-printer@%k.service", \
+  ENV{USB_PRINTER_DETECTED}="1", \
+  ENV{USB_PRINTER_NAME}="%k"
+
+# USB Printer removal - cleanup symlinks and stop systemd service
+# NOTE: Only cleanup symlinks and stop service - detect-usb-devices.sh called ONCE by service ExecStopPost
+# This eliminates duplicate processing
+KERNEL=="lp[0-9]*", SUBSYSTEM=="usbmisc", ACTION=="remove", \
+  TAG+="systemd", \
+  ENV{USB_PRINTER_REMOVED}="1", \
+  ENV{USB_PRINTER_NAME}="%k", \
+  RUN+="/bin/bash -c 'rm -f /dev/usb/%k 2>/dev/null || true'", \
+  RUN+="/bin/systemctl --no-block stop usb-printer@%k.service 2>/dev/null || true"
+
+KERNEL=="usblp[0-9]*", SUBSYSTEM=="usbmisc", ACTION=="remove", \
+  TAG+="systemd", \
+  ENV{USB_PRINTER_REMOVED}="1", \
+  ENV{USB_PRINTER_NAME}="%k", \
+  RUN+="/bin/bash -c 'rm -f /dev/usb/usblp%n /dev/usb/lp%n /dev/usb/%k 2>/dev/null || true'", \
+  RUN+="/bin/systemctl --no-block stop usb-printer@%k.service 2>/dev/null || true"
+
+# Ensure /dev/usb directory exists for printer symlinks
+ACTION=="add", SUBSYSTEM=="usbmisc", KERNEL=="lp[0-9]*", \
+  RUN+="/bin/mkdir -p /dev/usb", \
+  RUN+="/bin/chmod 755 /dev/usb"
+

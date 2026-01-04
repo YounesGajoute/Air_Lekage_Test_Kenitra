@@ -1,0 +1,36 @@
+{
+  "mock_test_config": {
+    "description": "Configuration for mock test pass/fail behavior per chamber and phase",
+    "enabled": true,
+    "comment": "When enabled, mock tests will respect the configured pass/fail settings. Each chamber can be configured to pass or fail during specific test phases.",
+    "chambers": {
+      "1": {
+        "description": "Chamber 1 mock test configuration",
+        "pass_fail_by_phase": {
+          "filling": "pass",
+          "regulating": "pass",
+          "stabilizing": "fail",
+          "testing": "pass"
+        }
+      },
+      "2": {
+        "description": "Chamber 2 mock test configuration",
+        "pass_fail_by_phase": {
+          "filling": "pass",
+          "regulating": "pass",
+          "stabilizing": "pass",
+          "testing": "pass"
+        }
+      },
+      "3": {
+        "description": "Chamber 3 mock test configuration",
+        "pass_fail_by_phase": {
+          "filling": "pass",
+          "regulating": "pass",
+          "stabilizing": "pass",
+          "testing": "pass"
+        }
+      }
+    }
+  }
+}

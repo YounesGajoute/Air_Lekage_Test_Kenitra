@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Air Leakage Test Application
+Comment=Application started by systemd service (no action needed)
+Exec=/home/bot/Air_Leakage_Test/scripts/air-leakage-xsession.sh
+Type=Application
+DesktopNames=AirLeakageTest
+X-LightDM-DesktopName=AirLeakageTest
+TryExec=/home/bot/Air_Leakage_Test/scripts/air-leakage-xsession.sh
+

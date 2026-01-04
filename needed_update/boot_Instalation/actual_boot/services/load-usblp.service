@@ -1,0 +1,21 @@
+[Unit]
+Description=Load usblp kernel module for USB printer support
+After=systemd-udev-settle.service
+Before=air-leakage-test.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Load USB printer kernel module
+# Use - prefix to ignore errors (module might already be loaded)
+ExecStart=-/sbin/modprobe usblp
+# Don't fail if module is already loaded or unavailable
+SuccessExitStatus=0 1
+# Timeout to prevent boot delays if module load hangs
+TimeoutStartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=load-usblp
+
+[Install]
+WantedBy=multi-user.target

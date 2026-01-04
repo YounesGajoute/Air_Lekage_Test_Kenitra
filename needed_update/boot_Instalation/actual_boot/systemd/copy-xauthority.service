@@ -1,0 +1,29 @@
+[Unit]
+# Copy XAUTHORITY from display manager after X server starts
+# This ensures bot user can authenticate with X server
+Description=Copy XAUTHORITY from Display Manager
+After=display-manager.service
+Wants=display-manager.service
+# Start before graphical.target and application to ensure XAUTHORITY is ready
+Before=graphical.target
+Before=airleakage.service
+# Allow this to start even if display-manager hasn't started yet (for testing)
+# The script will handle the case where X server isn't ready
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+# Use improved script that handles edge cases gracefully
+ExecStart=/bin/bash /home/bot/Air_Leakage_Test/services/copy-xauthority-from-display.sh
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=copy-xauthority
+# Accept both success (0) and failure (1) - script handles errors gracefully
+SuccessExitStatus=0 1
+# Extended timeout for slow systems or when X server takes time to start
+TimeoutStartSec=120
+
+[Install]
+WantedBy=graphical.target
+

@@ -1,0 +1,21 @@
+[Unit]
+Description=Periodic RTC Time Sync Timer
+Documentation=file:///home/bot/Air_Leakage_Test/services/RTC_POWER_LOSS_SOLUTIONS.md
+# Triggers periodic RTC sync to minimize time loss during power loss
+# Syncs system time to RTC every 30 minutes
+
+Requires=rtc-sync.service
+
+[Timer]
+# First sync 5 minutes after boot (allows system to stabilize)
+OnBootSec=5min
+# Then sync every 30 minutes
+OnUnitActiveSec=30min
+# Accuracy: sync within 1 minute of scheduled time
+AccuracySec=1min
+# Persistent: if system was off, catch up on missed syncs
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+

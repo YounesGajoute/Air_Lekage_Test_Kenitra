@@ -1,0 +1,24 @@
+# Udev rules for Zebra Technologies USB printers
+# Ensures proper permissions and device availability for USB printer devices
+# Zebra GK420t and other Zebra printers - Vendor ID 0a5f
+# Install to: /etc/udev/rules.d/99-zebra-printer.rules
+#
+# This file works alongside 99-usb-printer-permissions.rules
+# This file provides vendor-specific matching, the other provides general permissions
+# Note: The general permissions file (99-usb-printer-permissions.rules) handles
+#       most permissions. This file adds Zebra-specific symlinks and identification.
+
+# Match on USB device to set environment variable (Zebra GK420t)
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0a5f", ATTRS{idProduct}=="0081", \
+  ENV{ID_PRINTER}="1"
+
+# Match on the usblp device itself for Zebra printers (created by usblp kernel module)
+# Note: ATTRS is not available in usbmisc subsystem, so we match on all usblp devices
+# The general permissions file will handle permissions, this just adds a symlink
+SUBSYSTEM=="usbmisc", KERNEL=="usblp[0-9]*", \
+  SYMLINK+="zebra-printer"
+
+# Match on lp* devices for Zebra printers (alternative device naming)
+# The general permissions file handles /dev/usb/lp* symlinks, this adds zebra-specific symlink
+SUBSYSTEM=="usbmisc", KERNEL=="lp[0-9]*", \
+  SYMLINK+="zebra-printer"

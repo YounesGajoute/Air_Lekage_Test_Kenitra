@@ -1,0 +1,4 @@
+# Fix framebuffer permissions for splash screen
+# Allow read/write access to framebuffer devices
+KERNEL=="fb[0-9]*", MODE="0666", GROUP="video"
+
